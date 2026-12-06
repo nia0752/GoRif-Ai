@@ -1,5 +1,5 @@
 // API key hanya dibaca di sini (server), dari Environment Variable GEMINI_API_KEY.
-const MODEL = 'gemini-2.5-flash';
+const MODEL = 'gemini-3.5-flash-lite';
 const SYSTEM = 'Kamu adalah GoRif AI, asisten cerdas, ramah, dan langsung pada intinya. Jawab dalam bahasa pengguna.';
 
 const json = (statusCode, obj) => ({
