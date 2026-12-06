@@ -157,6 +157,8 @@ function syncVision() {
   if (!ok && image) $('rm').click();
 }
 
+let ownerKey = store.get('gorif-owner') || '';
+const authHeaders = () => (ownerKey ? { 'x-owner': encodeURIComponent(ownerKey) } : {});
 fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) => {
   models = d.models || [];
   if ('limit' in d) setQuota(d.used, d.limit);
@@ -170,8 +172,6 @@ fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) =>
   syncVision();
 }).catch(() => { modelEl.innerHTML = '<option>Offline</option>'; });
 
-let ownerKey = store.get('gorif-owner') || '';
-const authHeaders = () => (ownerKey ? { 'x-owner': encodeURIComponent(ownerKey) } : {});
 const BASE_HINT = 'AI bisa salah. Periksa kembali info penting.';
 function setQuota(used, limit) {
   $('quota').textContent = limit === null ? BASE_HINT + ' Mode owner: tanpa batas.'
