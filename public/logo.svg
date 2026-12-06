@@ -1,15 +1,16 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 60 420 480" fill="none" stroke-linecap="round" stroke-linejoin="round">
-  <title>GoRif AI</title>
-  <g stroke="#2fb017" stroke-width="26">
-    <path d="M175 118 L165 192 Q172 207 198 200 L290 162"/>
-    <path d="M315 95 L310 262"/>
-    <path d="M437 95 Q410 230 350 365"/>
-    <path d="M205 355 L300 350"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 20 660 860" role="img" aria-label="Logo GoRif AI">
+  <g fill="none" stroke="#2e9e1e" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M290 310 L130 830" stroke-width="44"/>
+    <path d="M385 334 Q480 318 575 316" stroke-width="36"/>
+    <path d="M185 605 L345 520 L590 478" stroke-width="40"/>
+    <path d="M355 525 L345 840" stroke-width="40"/>
+    <path d="M585 515 L415 712" stroke-width="38"/>
+    <path d="M415 712 C500 692 580 652 640 642 C672 640 676 682 662 712 L632 800" stroke-width="38"/>
   </g>
-  <g stroke="#239a12" stroke-width="26">
-    <path d="M215 255 L290 162"/>
-    <path d="M190 278 L305 262 L410 205"/>
+  <g fill="#1b7d12">
+    <path d="M342 58 C382 38 442 90 437 150 C432 200 380 220 350 207 C334 199 346 174 316 164 C284 153 268 124 294 104 C314 90 330 72 342 58 Z"/>
+    <circle cx="595" cy="478" r="56"/>
+    <ellipse cx="160" cy="728" rx="40" ry="46" transform="rotate(18 160 728)"/>
+    <circle cx="350" cy="518" r="36"/>
   </g>
-  <circle cx="190" cy="278" r="30" fill="#239a12" stroke="none"/>
-  <path d="M310 497 C268 466 258 436 284 421 C298 414 308 421 312 432 C319 419 336 417 346 430 C358 449 340 471 310 497 Z" fill="#239a12" stroke="none"/>
 </svg>
