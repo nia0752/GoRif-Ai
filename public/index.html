@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0e1116">
 <title>GoRif AI</title>
+<link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -30,7 +31,7 @@ button{cursor:pointer}
 
 header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:var(--surface);border-bottom:1px solid var(--line)}
 .brand{display:flex;align-items:center;gap:.55rem;font-weight:700;font-size:1.05rem;margin-right:auto}
-.logo{width:30px;height:30px;border-radius:9px;background:var(--accent);color:var(--accent-ink);display:grid;place-items:center;font-weight:700;font-size:.95rem}
+.logo{width:32px;height:32px}
 #model{max-width:48vw;background:var(--sunken);border:1px solid var(--line);border-radius:999px;padding:.35rem .8rem;font-size:.85rem;font-weight:500}
 .ghost{background:none;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
 .ghost:hover{color:var(--text)}
@@ -104,7 +105,7 @@ header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:
 </head>
 <body>
 <header>
-  <div class="brand"><span class="logo">G</span>GoRif AI</div>
+  <div class="brand"><img class="logo" src="/logo.svg" alt="">GoRif AI</div>
   <select id="model" aria-label="Pilih model AI"><option>Memuat model...</option></select>
   <button class="ghost" id="clearBtn" type="button">Chat baru</button>
 </header>
@@ -131,7 +132,7 @@ header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:
     <textarea id="prompt" rows="1" placeholder="Tanya GoRif AI..." aria-label="Pesan"></textarea>
     <button class="ic" id="send" aria-label="Kirim"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   </div>
-  <p class="hint">AI bisa salah. Periksa kembali info penting.</p>
+  <p class="hint" id="quota">AI bisa salah. Periksa kembali info penting.</p>
 </form>
 
 <script>
@@ -155,8 +156,9 @@ function syncVision() {
   if (!ok && image) $('rm').click();
 }
 
-fetch('/api/chat').then((r) => r.json()).then((d) => {
+fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) => {
   models = d.models || [];
+  if ('limit' in d) setQuota(d.used, d.limit);
   if (!models.length) {
     modelEl.innerHTML = '<option>Belum ada model</option>';
     return addError('Belum ada API key yang dipasang di server. Tambahkan di Environment variables Netlify.');
@@ -166,6 +168,14 @@ fetch('/api/chat').then((r) => r.json()).then((d) => {
   if (models.some((m) => m.id === saved)) modelEl.value = saved;
   syncVision();
 }).catch(() => { modelEl.innerHTML = '<option>Offline</option>'; });
+
+let ownerKey = store.get('gorif-owner') || '';
+const authHeaders = () => (ownerKey ? { 'x-owner': encodeURIComponent(ownerKey) } : {});
+const BASE_HINT = 'AI bisa salah. Periksa kembali info penting.';
+function setQuota(used, limit) {
+  $('quota').textContent = limit === null ? BASE_HINT + ' Mode owner: tanpa batas.'
+    : used == null ? BASE_HINT : `${BASE_HINT} Sisa ${Math.max(0, limit - used)} dari ${limit} pesan hari ini.`;
+}
 
 modelEl.onchange = () => { store.set('gorif-model', modelEl.value); syncVision(); };
 
@@ -269,12 +279,14 @@ $('form').onsubmit = async (e) => {
   try {
     const res = await fetch('/api/chat', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
       body: JSON.stringify({ model: modelEl.value, history, prompt: text, image: img && { mime: img.mime, data: img.data } }),
     });
     const data = await res.json();
     wait.remove();
+    if ('limit' in data) setQuota(data.used, data.limit);
     if (!res.ok) return addError(data.error || 'Terjadi kesalahan.');
+    if (data.unlocked) { ownerKey = text; store.set('gorif-owner', text); setQuota(null, null); return addReply(data.reply); }
     addReply(data.reply);
     history.push({ role: 'user', text: text || '(gambar)' }, { role: 'model', text: data.reply });
   } catch {

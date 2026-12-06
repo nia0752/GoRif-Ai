@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="60 60 420 480" fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <title>GoRif AI</title>
+  <g stroke="#2fb017" stroke-width="26">
+    <path d="M175 118 L165 192 Q172 207 198 200 L290 162"/>
+    <path d="M315 95 L310 262"/>
+    <path d="M437 95 Q410 230 350 365"/>
+    <path d="M205 355 L300 350"/>
+  </g>
+  <g stroke="#239a12" stroke-width="26">
+    <path d="M215 255 L290 162"/>
+    <path d="M190 278 L305 262 L410 205"/>
+  </g>
+  <circle cx="190" cy="278" r="30" fill="#239a12" stroke="none"/>
+  <path d="M310 497 C268 466 258 436 284 421 C298 414 308 421 312 432 C319 419 336 417 346 430 C358 449 340 471 310 497 Z" fill="#239a12" stroke="none"/>
+</svg>

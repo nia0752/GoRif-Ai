@@ -23,6 +23,27 @@ const json = (statusCode, obj) => ({
 
 const available = () => MODELS.filter((m) => process.env[m.key]);
 
+const crypto = require('crypto');
+const { connectLambda, getStore } = require('@netlify/blobs');
+
+// Pembatas pemakaian. Atur lewat Environment variables (ada nilai bawaan).
+const OWNER = process.env.OWNER_PHRASE || '';          // frasa unlock owner
+const DAILY = Number(process.env.DAILY_LIMIT) || 15;   // pesan per orang per hari
+const TOTAL = Number(process.env.TOTAL_LIMIT) || 100;  // pesan semua orang per hari
+
+const same = (a, b) => {
+  if (!a || !b) return false;
+  const x = Buffer.from(a), y = Buffer.from(b);
+  return x.length === y.length && crypto.timingSafeEqual(x, y);
+};
+const isOwner = (event) => {
+  try { return same(decodeURIComponent(event.headers['x-owner'] || ''), OWNER); } catch { return false; }
+};
+const day = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // hari WIB
+// shortcut: orang dikenali dari IP, IP seluler bisa berganti dan satu WiFi berbagi jatah; upgrade ke login kalau perlu
+const ipOf = (event) => String(event.headers['x-nf-client-connection-ip'] || event.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim().replace(/[^\w.:-]/g, '_');
+const count = async (store, key) => (await store.get(key, { type: 'json' })) || 0;
+
 async function callGemini(m, key, history, prompt, image) {
   const parts = [];
   if (prompt) parts.push({ text: prompt });
@@ -65,14 +86,26 @@ async function callOpenAI(m, key, history, prompt, image) {
 }
 
 exports.handler = async (event) => {
-  // GET: daftar model yang key-nya sudah terpasang
+  connectLambda(event);
+  const owner = isOwner(event);
+  const ip = ipOf(event);
+  const d = day();
+
+  // GET: daftar model yang key-nya sudah terpasang + sisa jatah
   if (event.httpMethod === 'GET') {
-    return json(200, { models: available().map(({ id, name, vision }) => ({ id, name, vision: !!vision })) });
+    let used = null;
+    if (!owner) { try { used = await count(getStore('usage'), `${d}/${ip}`); } catch (e) { console.error(e.message); } }
+    return json(200, { models: available().map(({ id, name, vision }) => ({ id, name, vision: !!vision })), used, limit: owner ? null : DAILY });
   }
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method tidak diizinkan.' });
 
   let body;
   try { body = JSON.parse(event.body || '{}'); } catch { return json(400, { error: 'Permintaan tidak valid.' }); }
+
+  // Mengetik frasa owner = membuka batas di perangkat itu
+  if (OWNER && same(String(body.prompt || '').trim(), OWNER)) {
+    return json(200, { unlocked: true, reply: 'Mode owner aktif. Kamu tanpa batas pemakaian di perangkat ini.' });
+  }
 
   const list = available();
   if (!list.length) return json(500, { error: 'Belum ada API key yang dipasang di server.' });
@@ -92,10 +125,29 @@ exports.handler = async (event) => {
     text: String(h.text).slice(0, 4000),
   }));
 
+  let store, used = 0;
+  if (!owner) {
+    try {
+      store = getStore('usage');
+      used = await count(store, `${d}/${ip}`);
+      if (used >= DAILY) return json(429, { error: `Jatah ${DAILY} pesan hari ini sudah habis. Coba lagi besok.`, used, limit: DAILY });
+      if ((await count(store, `${d}/_all`)) >= TOTAL) return json(429, { error: 'Kuota harian aplikasi sudah penuh. Coba lagi besok.' });
+    } catch (e) {
+      console.error('limit error:', e.message);
+      return json(503, { error: 'Pembatas pemakaian sedang bermasalah. Coba lagi nanti.' });
+    }
+  }
+
   try {
     const call = m.provider === 'gemini' ? callGemini : callOpenAI;
     const reply = await call(m, process.env[m.key], history, prompt || 'Jelaskan gambar ini.', image);
-    return json(200, { reply: reply || 'Maaf, tidak ada jawaban.' });
+    if (!owner) {
+      try {
+        await store.setJSON(`${d}/${ip}`, used + 1);
+        await store.setJSON(`${d}/_all`, (await count(store, `${d}/_all`)) + 1);
+      } catch (e) { console.error('hitung gagal:', e.message); }
+    }
+    return json(200, { reply: reply || 'Maaf, tidak ada jawaban.', used: owner ? null : used + 1, limit: owner ? null : DAILY });
   } catch (e) {
     console.error(`${m.name} error:`, e.message);
     return json(502, { error: `${m.name} sedang bermasalah. Coba lagi atau pilih model lain.` });
