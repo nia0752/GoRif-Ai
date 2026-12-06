@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GoRif AI</title>
+<style>
+:root{--bg:#0f172a;--surface:#1e293b;--line:#334155;--primary:#3b82f6;--text:#f8fafc;--muted:#94a3b8}
+@media (prefers-color-scheme:light){:root{--bg:#f1f5f9;--surface:#fff;--line:#e2e8f0;--text:#0f172a;--muted:#64748b}}
+*{box-sizing:border-box;margin:0;padding:0;font-family:system-ui,sans-serif}
+body{background:var(--bg);color:var(--text);height:100dvh;display:flex;justify-content:center}
+.app{width:100%;max-width:720px;display:flex;flex-direction:column;height:100%}
+header{padding:1rem;background:var(--surface);border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
+header h1{font-size:1.2rem}
+#clearBtn{background:none;border:1px solid var(--line);color:var(--muted);padding:4px 10px;border-radius:6px;cursor:pointer}
+#chat{flex:1;overflow-y:auto;padding:1rem;display:flex;flex-direction:column;gap:.8rem}
+.msg{max-width:85%;padding:.75rem 1rem;border-radius:12px;line-height:1.5;white-space:pre-wrap;word-break:break-word;animation:in .25s ease-out}
+.msg.user{background:var(--primary);color:#fff;align-self:flex-end;border-bottom-right-radius:2px}
+.msg.ai{background:var(--surface);align-self:flex-start;border-bottom-left-radius:2px}
+.msg img{max-width:100%;border-radius:8px;margin-bottom:.5rem;display:block}
+.msg.think{color:var(--muted);animation:in .25s ease-out,blink 1.2s infinite}
+.speak{display:block;margin-top:6px;background:none;border:none;color:var(--muted);cursor:pointer;font-size:.85rem}
+#preview{display:none;padding:.5rem 1rem;background:var(--surface);align-items:center;gap:.5rem}
+#preview img{height:50px;border-radius:6px}
+#preview button{background:#ef4444;color:#fff;border:none;border-radius:50%;width:20px;height:20px;cursor:pointer}
+form{padding:.8rem;background:var(--surface);border-top:1px solid var(--line);display:flex;gap:.5rem}
+#prompt{flex:1;min-width:0;padding:.6rem .9rem;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text);outline:none}
+.ic{background:var(--line);color:var(--text);border:none;border-radius:8px;padding:0 .75rem;cursor:pointer;font-size:1.1rem}
+#send{background:var(--primary);color:#fff;border:none;border-radius:8px;padding:0 1rem;font-weight:600;cursor:pointer}
+#send:disabled{opacity:.5}
+.rec{background:#ef4444!important;animation:pulse 1.2s infinite}
+@keyframes in{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+@keyframes blink{50%{opacity:.4}}
+@keyframes pulse{50%{transform:scale(1.1)}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>GoRif AI</h1><button id="clearBtn">Reset</button></header>
+  <main id="chat"><div class="msg ai">Halo! Saya GoRif AI. Kirim teks, gambar, atau pakai suara untuk bertanya.</div></main>
+  <div id="preview"><img id="pimg" alt=""><button id="rm" type="button">×</button></div>
+  <form id="form">
+    <input type="file" id="file" accept="image/*" hidden>
+    <button type="button" class="ic" id="attach" title="Gambar">🖼️</button>
+    <button type="button" class="ic" id="mic" title="Bicara">🎤</button>
+    <input id="prompt" placeholder="Ketik pesan..." autocomplete="off">
+    <button id="send">Kirim</button>
+  </form>
+</div>
+<script>
+const $ = (id) => document.getElementById(id);
+const chat = $('chat'), prompt_ = $('prompt'), send = $('send');
+let image = null;   // {mime, data(base64), url}
+let history = [];   // teks saja; gambar hanya dikirim di giliran saat ini
+
+function add(text, cls, imgUrl, speak) {
+  const d = document.createElement('div');
+  d.className = 'msg ' + cls;
+  if (imgUrl) { const i = document.createElement('img'); i.src = imgUrl; d.appendChild(i); }
+  d.appendChild(document.createTextNode(text));
+  if (speak) {
+    const b = document.createElement('button');
+    b.className = 'speak'; b.textContent = '🔊 Dengarkan';
+    b.onclick = () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'id-ID'; speechSynthesis.speak(u); };
+    d.appendChild(b);
+  }
+  chat.appendChild(d); chat.scrollTop = chat.scrollHeight;
+  return d;
+}
+
+// Gambar: perkecil ke maks 1280px JPEG supaya muat batas 6MB Netlify Functions.
+$('attach').onclick = () => $('file').click();
+$('file').onchange = (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const img = new Image();
+  img.onload = () => {
+    const s = Math.min(1, 1280 / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = img.width * s; c.height = img.height * s;
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+    const url = c.toDataURL('image/jpeg', 0.85);
+    image = { mime: 'image/jpeg', data: url.split(',')[1], url };
+    $('pimg').src = url; $('preview').style.display = 'flex';
+  };
+  img.onerror = () => add('File bukan gambar yang valid.', 'ai');
+  img.src = URL.createObjectURL(f);
+};
+$('rm').onclick = () => { image = null; $('file').value = ''; $('preview').style.display = 'none'; };
+
+// Suara (STT bawaan browser)
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (SR) {
+  const r = new SR(); r.lang = 'id-ID';
+  $('mic').onclick = () => { try { r.start(); $('mic').classList.add('rec'); } catch {} };
+  r.onresult = (e) => { prompt_.value = e.results[0][0].transcript; };
+  r.onerror = (e) => { if (e.error === 'not-allowed') add('Izin mikrofon ditolak.', 'ai'); };
+  r.onend = () => $('mic').classList.remove('rec');
+} else $('mic').style.display = 'none';
+
+$('form').onsubmit = async (e) => {
+  e.preventDefault();
+  const text = prompt_.value.trim();
+  if (!text && !image) return;
+  const img = image;
+  add(text || '(gambar)', 'user', img && img.url);
+  prompt_.value = ''; $('rm').click(); send.disabled = true;
+  const wait = add('GoRif AI sedang berpikir...', 'ai think');
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ history, prompt: text || 'Jelaskan gambar ini.', image: img && { mime: img.mime, data: img.data } }),
+    });
+    const data = await res.json();
+    wait.remove();
+    if (!res.ok) return add(data.error || 'Terjadi kesalahan.', 'ai');
+    add(data.reply, 'ai', null, true);
+    history.push({ role: 'user', text: text || '(gambar)' }, { role: 'model', text: data.reply });
+  } catch {
+    wait.remove(); add('Koneksi terputus. Coba lagi.', 'ai');
+  } finally { send.disabled = false; }
+};
+
+$('clearBtn').onclick = () => { history = []; chat.innerHTML = ''; speechSynthesis.cancel(); };
+</script>
+</body>
+</html>
