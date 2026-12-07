@@ -450,8 +450,18 @@ function setGen(on) {
   promptEl.placeholder = on ? 'Deskripsikan gambar yang mau dibuat...' : 'Tanya GoRif AI...';
   renderTray(); if (on) promptEl.focus();
 }
-function genImage(prompt) {
-  addUser(prompt, [], ['Buat gambar']);
+// Permintaan seperti "buatkan gambar kucing" di chat biasa otomatis memakai pembuat gambar.
+const IMG_REQ = /\b(buat(kan|in)?|bikin(kan|in)?|gambar(kan)?|lukis(kan)?|generate|create|draw|make|design|desain(kan)?)\b[^.?!\n]{0,40}\b(gambar|foto|ilustrasi|lukisan|poster|wallpaper|image|picture|illustration|drawing)\b|^\s*(gambar(kan)?|lukis(kan)?|draw)\s+\S+/i;
+const NOT_IMG = /\b(kode|code|html|css|script|program|fungsi|function|jelaskan|jelasin|apa itu|cara|rumus|deskripsikan|describe|explain)\b/i;
+const wantsImage = (t) => t.length < 300 && IMG_REQ.test(t) && !NOT_IMG.test(t);
+function genImage(prompt, fromChat) {
+  const shown = prompt;
+  if (fromChat) {
+    const c = prompt.replace(/^\s*(tolong\s+)?(buat(kan|in)?|bikin(kan|in)?|generate|create|draw|make|lukis(kan)?|gambar(kan)?)\s+(sebuah\s+|satu\s+|dong\s+)?((gambar|foto|ilustrasi|lukisan|poster|image|picture)\s*)?(tentang\s+|dari\s+|of\s+)?/i, '').trim();
+    if (c.length > 2) prompt = c;
+  }
+  history.push({ role: 'user', text: shown }, { role: 'model', text: `[Gambar sudah dibuat dari deskripsi: ${prompt}]` });
+  addUser(shown, [], ['Buat gambar']);
   const box = document.createElement('div'); box.className = 'gen'; box.appendChild(dotsEl());
   const row = addAI(box);
   const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 500))}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
@@ -567,6 +577,7 @@ $('form').onsubmit = async (e) => {
   const text = promptEl.value.trim();
   if (sending || pending.some((p) => p.status === 'busy')) return;
   if (genMode) { if (!text) return; promptEl.value = ''; grow(); setGen(false); return genImage(text); }
+  if (!pending.length && wantsImage(text)) { promptEl.value = ''; grow(); return genImage(text, true); }
   await ask(text, { accepted: () => { promptEl.value = ''; grow(); } });
 };
 
