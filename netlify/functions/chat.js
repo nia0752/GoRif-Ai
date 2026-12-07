@@ -13,8 +13,24 @@ const MODELS = [
   { id: 'openrouter-free', name: 'OpenRouter Gratis', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: 'OPENROUTER_API_KEY', vision: true },
 ];
 
-const SYSTEM = 'Kamu adalah GoRif AI, asisten cerdas, ramah, dan langsung pada intinya. Jawab dalam bahasa pengguna. Gunakan Markdown seperlunya. Aplikasi ini punya pembuat gambar: kalau pengguna minta dibuatkan gambar, arahkan dia menulis permintaan seperti "buatkan gambar kucing astronot", dan jangan pernah bilang kamu tidak bisa membuat gambar.';
-const SYSTEM_VOICE = SYSTEM + ' Ini percakapan suara: jawab singkat dan natural (1-3 kalimat), tanpa Markdown, tanpa daftar, tanpa emoji.';
+const SYSTEM = 'Kamu adalah GoRif AI, asisten cerdas, ramah, dan langsung pada intinya. Jawab dalam bahasa pengguna. Gunakan Markdown seperlunya. Aplikasi ini punya pembuat gambar: kalau pengguna minta dibuatkan gambar, arahkan dia menulis permintaan seperti "buatkan gambar kucing astronot", dan jangan pernah bilang kamu tidak bisa membuat gambar.' + FILE_RULES;
+const FILE_RULES = ' Kalau pengguna minta dibuatkan file (PowerPoint/PPT, Word/DOCX, Excel/XLSX, file teks atau kode seperti txt, py, js, css, html, json, csv, md, atau ZIP), jangan pernah bilang kamu tidak bisa. Tulis satu kalimat pembuka, lalu satu blok kode berlabel gorif-file berisi JSON valid. Walau permintaannya singkat, isi dengan lengkap, rapi, dan profesional (tambahkan struktur dan isi yang masuk akal sendiri). Bentuk JSON: '
+  + '{"type":"pptx","name":"judul","slides":[{"title":"...","subtitle":"hanya slide pertama"},{"title":"...","bullets":["maks 5 poin singkat"],"notes":"..."}]} (6-10 slide); '
+  + '{"type":"docx","name":"judul","blocks":[{"h":1,"text":"..."},{"p":"..."},{"ul":["..."]},{"ol":["..."]},{"table":[["Kolom A","Kolom B"],["isi","isi"]]}]}; '
+  + '{"type":"xlsx","name":"judul","sheets":[{"name":"Sheet1","rows":[["header"],["data"]]}]} (baris pertama header; rumus ditulis teks berawalan =, misal "=SUM(B2:B9)"); '
+  + '{"type":"file","name":"app.py","content":"..."} untuk satu file teks atau kode; '
+  + '{"type":"zip","name":"proyek.zip","files":[{"name":"index.html","content":"..."}]}. '
+  + 'String dalam JSON harus di-escape dengan benar (\\n untuk baris baru). Jangan taruh penjelasan di dalam blok.';
+const PERSONAS = {
+  zamrud: 'Gaya bicara: ramah, santai, jelas.',
+  laut: 'Gaya bicara: tenang dan adem, mengalir seperti ombak; sesekali analogi laut, jangan berlebihan.',
+  pink: 'Gaya bicara: manis, ceria, hangat, menyapa dengan "kak", sesekali emoji lucu (💕✨🌸), tetap akurat.',
+  lavender: 'Gaya bicara: lembut, puitis, menenangkan.',
+  sunset: 'Gaya bicara: semangat, hangat, penuh energi, kalimat pendek yang memotivasi.',
+  malam: 'Gaya bicara: santai, singkat, cool, to the point, sedikit humor kering.',
+  ungu: 'Gaya bicara: misterius, elegan, futuristik, seperti AI sci-fi yang ramah dan to the point.',
+};
+const VOICE_RULE = ' Ini percakapan suara: jawab singkat dan natural (1-3 kalimat), tanpa Markdown, tanpa daftar, tanpa emoji.';
 
 const json = (statusCode, obj) => ({
   statusCode,
@@ -98,6 +114,19 @@ async function callOpenAI(m, key, history, prompt, images, system) {
   return data.choices?.[0]?.message?.content || '';
 }
 
+// Prompt singkat -> prompt FLUX yang kaya. Gagal atau lambat (>5 dtk) = pakai prompt asli.
+async function enhance(prompt) {
+  const m = MODELS.find((x) => process.env[x.key] && x.id !== 'openrouter-free') || MODELS.find((x) => process.env[x.key]);
+  if (!m) return prompt;
+  const sys = 'Ubah ide gambar pengguna menjadi satu prompt bahasa Inggris untuk model FLUX, 40-70 kata: subjek jelas, komposisi, pencahayaan, suasana, lensa/gaya (misal cinematic photography, sharp focus, rich detail), warna. Pertahankan maksud asli, jangan menambah teks di dalam gambar. Balas HANYA prompt-nya.';
+  try {
+    const call = m.provider === 'gemini' ? callGemini : callOpenAI;
+    const out = await Promise.race([call(m, process.env[m.key], [], prompt, [], sys), new Promise((_, no) => setTimeout(() => no(new Error('timeout')), 5000))]);
+    const t = String(out || '').replace(/^["'\s]+|["'\s]+$/g, '');
+    return t.length > 10 && t.length < 900 ? t : prompt;
+  } catch (e) { console.error('enhance:', e.message); return prompt; }
+}
+
 async function makeImage(prompt, owner, ip, d) {
   if (!CF_ID || !CF_TOKEN) return json(501, { error: 'Pembuat gambar belum dipasang di server.' });
   if (!prompt.trim()) return json(400, { error: 'Deskripsi gambar kosong.' });
@@ -113,11 +142,12 @@ async function makeImage(prompt, owner, ip, d) {
       return json(503, { error: 'Pembatas pemakaian sedang bermasalah. Coba lagi nanti.' });
     }
   }
+  const better = await enhance(prompt);
   try {
     const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
       method: 'POST',
       headers: { Authorization: `Bearer ${CF_TOKEN}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ prompt, steps: 4 }),
+      body: JSON.stringify({ prompt: better, steps: 8 }),
     });
     const data = await res.json();
     const b64 = data.result && data.result.image;
@@ -128,7 +158,7 @@ async function makeImage(prompt, owner, ip, d) {
         await store.setJSON(`${d}/img/_all`, (await count(store, `${d}/img/_all`)) + 1);
       } catch (e) { console.error('hitung gambar gagal:', e.message); }
     }
-    return json(200, { image: `data:image/jpeg;base64,${b64}`, left: owner ? null : IMG_DAILY - used - 1 });
+    return json(200, { image: `data:image/jpeg;base64,${b64}`, better, left: owner ? null : IMG_DAILY - used - 1 });
   } catch (e) {
     console.error('gambar error:', e.message);
     return json(502, { error: 'Pembuat gambar sedang bermasalah. Coba lagi sebentar lagi.' });
@@ -198,7 +228,7 @@ exports.handler = async (event) => {
 
   try {
     const call = m.provider === 'gemini' ? callGemini : callOpenAI;
-    const reply = await call(m, process.env[m.key], history, prompt || 'Jelaskan gambar ini.', images, body.voice ? SYSTEM_VOICE : SYSTEM);
+    const reply = await call(m, process.env[m.key], history, prompt || 'Jelaskan gambar ini.', images, SYSTEM + (PERSONAS[body.persona] ? ' ' + PERSONAS[body.persona] : '') + (body.voice ? VOICE_RULE : ''));
     if (!owner) {
       try {
         await store.setJSON(`${d}/${ip}`, used + 1);

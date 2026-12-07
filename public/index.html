@@ -8,7 +8,7 @@
 <link rel="icon" href="/logo.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Fredoka:wght@400;500;600&family=Quicksand:wght@500;600;700&family=Nunito:wght@500;600;700&family=Sora:wght@400;600;700&family=JetBrains+Mono:wght@400;600&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
 <script>try{document.documentElement.dataset.theme=localStorage.getItem('gorif-theme')||(matchMedia('(prefers-color-scheme:dark)').matches?'malam':'zamrud')}catch(e){}</script>
@@ -23,6 +23,7 @@
 [data-theme=pink]{--bg:#fdf0f4;--sunken:#fbe1ea;--line:#f2d0dc;--text:#3a1f2b;--muted:#8a6573;--accent:#d9618a;--accent-soft:#fcdce7}
 [data-theme=lavender]{--bg:#f3f0fc;--sunken:#e7e1f8;--line:#dad2f0;--text:#241d3a;--muted:#6d6590;--accent:#7a5ce0;--accent-soft:#e3dbfb}
 [data-theme=sunset]{--bg:#fff4ec;--sunken:#fde5d3;--line:#f5d8c2;--text:#3a2216;--muted:#8d6a55;--accent:#e0661f;--accent-soft:#fddfca}
+[data-theme=ungu]{--bg:#130a24;--surface:#1c1236;--sunken:#27193f;--line:#3b2a60;--text:#f0eaff;--muted:#a698cd;--accent:#9b4dff;--accent-ink:#fff;--accent-soft:#2e1a55;--code-bg:#0d0618;--code-text:#e6edf3;--danger:#ff7b9c}
 [data-theme=malam]{
   --bg:#0e1116;--surface:#171b22;--sunken:#1f242d;--line:#2a303a;
   --text:#e8ecf1;--muted:#8d97a6;--accent:#35c2a8;--accent-ink:#06211c;--accent-soft:#143a34;
@@ -120,8 +121,8 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 /* Pilih tema */
 #themeBtn{width:34px;height:34px;padding:0;flex:none;display:grid;place-items:center}
 #themeBtn i{width:16px;height:16px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
-#themeMenu{position:absolute;right:1rem;top:calc(100% + .4rem);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.7rem;box-shadow:0 14px 40px #0003;display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;width:min(290px,calc(100vw - 2rem))}
-#themeMenu button{background:none;border:2px solid transparent;border-radius:12px;padding:.5rem .2rem;display:flex;flex-direction:column;align-items:center;gap:.3rem;font-size:.76rem}
+#themeMenu{position:absolute;right:1rem;top:calc(100% + .4rem);background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:.7rem;box-shadow:0 14px 40px #0003;display:grid;grid-template-columns:repeat(4,1fr);gap:.3rem;width:min(340px,calc(100vw - 2rem))}
+#themeMenu button{background:none;border:2px solid transparent;border-radius:12px;padding:.5rem .1rem;display:flex;flex-direction:column;align-items:center;gap:.3rem;font-size:.7rem}
 #themeMenu button:hover{background:var(--sunken)}
 #themeMenu button[aria-pressed=true]{border-color:var(--accent)}
 #themeMenu i{width:28px;height:28px;border-radius:50%;box-shadow:inset 0 0 0 1px #0002}
@@ -129,9 +130,6 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 /* Mode ngobrol */
 #talkUI{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -10px 30px #0003;padding:1.2rem 1rem calc(1.2rem + env(safe-area-inset-bottom));text-align:center}
 .orb{width:72px;height:72px;border-radius:50%;background:var(--accent);margin:0 auto .8rem}
-#talkUI[data-state=listen] .orb{animation:pulse 1.2s infinite}
-#talkUI[data-state=speak] .orb{animation:wave .7s infinite alternate}
-#talkUI[data-state=think] .orb{animation:blink 1s infinite}
 #talkStatus{font-weight:600}
 #talkText{color:var(--muted);font-size:.9rem;min-height:1.4em;margin:.2rem 0 .8rem}
 #talkEnd{background:var(--danger);color:#fff;border:none;border-radius:999px;padding:.5rem 1.4rem;font-weight:600}
@@ -141,6 +139,111 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 @keyframes pulse{50%{transform:scale(1.1)}}
 @keyframes wave{from{transform:scale(.9)}to{transform:scale(1.15)}}
 @keyframes blink{50%{opacity:.4}}
+
+/* ===== Karakter tema: bentuk, animasi, dekorasi ===== */
+:root{--r-btn:999px;--r-box:26px;--r-card:14px;--r-bubble:20px 20px 5px 20px;--r-av:9px;--orb-r:50%;--orb-rot:0deg;
+  --font:'Plus Jakarta Sans';--msg-anim:rise;--msg-dur:.25s;--deco:none;--deco-anim:none;--deco-size:auto}
+body{font-family:var(--font),system-ui,sans-serif}
+body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;background:var(--deco);background-size:var(--deco-size);animation:var(--deco-anim)}
+#chat,#tray,.composer{position:relative;z-index:1}
+.row{animation:var(--msg-anim) var(--msg-dur) ease-out both}
+.ic,#send{border-radius:var(--r-btn)}
+.box{border-radius:var(--r-box)}
+.bubble{border-radius:var(--r-bubble)}
+.avatar{border-radius:var(--r-av)}
+.heroLogo{border-radius:var(--r-box)}
+.fcard{display:flex;align-items:center;gap:.75rem;background:var(--surface);border:1px solid var(--line);border-radius:var(--r-card);padding:.6rem .8rem;max-width:380px}
+.fcard b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
+.fcard small{color:var(--muted)}
+.fext{flex:none;min-width:46px;text-align:center;font-weight:700;font-size:.75rem;background:var(--accent);color:var(--accent-ink);border-radius:calc(var(--r-card) - 4px);padding:.45rem .3rem}
+.fcard button{margin-left:auto;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-btn);padding:.4rem .9rem;font-weight:600;font-size:.85rem}
+.fcard .err{color:var(--danger);font-size:.8rem}
+.pr{font-size:.8rem;color:var(--muted);margin-top:.3rem;max-width:420px}
+.pr summary{cursor:pointer}
+
+@keyframes pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.06)}100%{opacity:1;transform:none}}
+@keyframes floatin{0%{opacity:0;transform:translateY(16px)}60%{opacity:1;transform:translateY(-4px)}100%{transform:none}}
+@keyframes fadeup{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes slidein{from{opacity:0;transform:translateX(-22px) rotate(-1.5deg)}to{opacity:1;transform:none}}
+@keyframes typein{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0 0 0 0)}}
+@keyframes glitchin{0%{opacity:0;transform:translateX(-14px) skewX(-8deg);filter:blur(4px)}40%{opacity:1;transform:translateX(5px) skewX(4deg);filter:none}60%{transform:translateX(-3px)}100%{transform:none}}
+@keyframes drift{to{background-position:80px 80px}}
+@keyframes waves{to{background-position-x:-1200px}}
+@keyframes blobs{to{transform:scale(1.12) translate(2%,-2%)}}
+@keyframes sun{to{opacity:.7}}
+@keyframes twinkle{50%{opacity:.35}}
+@keyframes grid{to{background-position:0 44px,44px 0,0 0}}
+@keyframes ring{from{transform:scale(.9);opacity:.7}to{transform:scale(1.5);opacity:0}}
+@keyframes bar{from{transform:scaleY(.25)}to{transform:scaleY(1)}}
+@keyframes morph{50%{border-radius:42% 58% 40% 60%/55% 40% 60% 45%}}
+
+/* Zamrud: pil, titik daun halus */
+[data-theme=zamrud]{--deco:radial-gradient(color-mix(in srgb,var(--accent) 16%,transparent) 1.3px,transparent 1.7px);--deco-size:26px 26px}
+
+/* Biru laut: tetesan air, ombak, muncul mengambang */
+[data-theme=laut]{--font:'Quicksand';--r-btn:50% 50% 50% 8px;--r-bubble:26px 26px 26px 6px;--r-box:30px;--r-av:50% 50% 50% 8px;--r-card:22px;--orb-r:50% 50% 50% 50%/62% 62% 38% 38%;--msg-anim:floatin;--msg-dur:.55s;
+  --deco:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1200' height='110' viewBox='0 0 1200 110'%3E%3Cpath d='M0 60 Q150 20 300 60 T600 60 T900 60 T1200 60 V110 H0Z' fill='%230a79b8' fill-opacity='.14'/%3E%3C/svg%3E") repeat-x bottom;--deco-size:1200px 110px;--deco-anim:waves 26s linear infinite}
+[data-theme=laut] body{font-weight:500}
+[data-theme=laut] .ghost,[data-theme=laut] #model,[data-theme=laut] .chip{border-radius:22px 22px 22px 6px}
+
+/* Soft pink: bulat imut, hati melayang, muncul memantul */
+[data-theme=pink]{--font:'Fredoka';--r-btn:50%;--r-bubble:24px 24px 24px 8px;--r-box:30px;--r-av:50%;--r-card:24px;--orb-r:50%;--msg-anim:pop;--msg-dur:.4s;
+  --deco:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cpath d='M40 54s-14-8.5-14-17a8 8 0 0 1 14-5 8 8 0 0 1 14 5c0 8.500-14 17-14 17z' fill='%23e88fae' fill-opacity='.2'/%3E%3C/svg%3E");--deco-size:80px 80px;--deco-anim:drift 28s linear infinite}
+[data-theme=pink] .box{border:2px dashed var(--accent)}
+[data-theme=pink] .ic:hover,[data-theme=pink] .chip:hover{animation:pop .35s}
+[data-theme=pink] #empty h1{letter-spacing:0}
+
+/* Lavender: bentuk blob lembut, awan ungu bergerak, naik pelan */
+[data-theme=lavender]{--font:'Nunito';--r-btn:58% 42% 55% 45%/50% 55% 45% 50%;--r-bubble:28px 22px 26px 8px;--r-box:34px;--r-av:58% 42% 55% 45%/50% 55% 45% 50%;--r-card:26px;--orb-r:58% 42% 55% 45%/50% 55% 45% 50%;--msg-anim:fadeup;--msg-dur:.6s;
+  --deco:radial-gradient(420px 320px at 14% 18%,color-mix(in srgb,var(--accent) 20%,transparent),transparent 70%),radial-gradient(380px 380px at 86% 78%,color-mix(in srgb,var(--accent) 16%,transparent),transparent 70%);--deco-anim:blobs 14s ease-in-out infinite alternate}
+[data-theme=lavender] .orb{animation:morph 5s ease-in-out infinite}
+
+/* Sunset: gaya tempel kasar, garis tebal, bayangan keras, geser masuk */
+[data-theme=sunset]{--font:'Sora';--r-btn:12px;--r-bubble:14px;--r-box:16px;--r-av:10px;--r-card:12px;--orb-r:24%;--orb-rot:8deg;--msg-anim:slidein;--msg-dur:.35s;
+  --deco:radial-gradient(300px 300px at 50% 108%,color-mix(in srgb,var(--accent) 45%,transparent),transparent 70%),repeating-linear-gradient(0deg,transparent 0 14px,color-mix(in srgb,var(--accent) 8%,transparent) 14px 16px);--deco-anim:sun 5s ease-in-out infinite alternate}
+[data-theme=sunset] :is(.box,.chip,.ghost,#model,.bubble,#menu,#themeMenu,.fcard,.tchip,.fext,.heroLogo,.avatar){border:2px solid var(--text);box-shadow:3px 3px 0 var(--text)}
+[data-theme=sunset] .chip,[data-theme=sunset] .ghost{transition:transform .12s,box-shadow .12s}
+[data-theme=sunset] .chip:hover,[data-theme=sunset] .ghost:hover{transform:translate(-2px,-2px);box-shadow:5px 5px 0 var(--text)}
+[data-theme=sunset] .ic{border:2px solid var(--text)}
+[data-theme=sunset] #empty h1{text-transform:none;font-weight:700}
+
+/* Malam: terminal, kotak tajam, bintang berkelip, diketik */
+[data-theme=malam]{--font:'JetBrains Mono';--r-btn:6px;--r-bubble:6px;--r-box:8px;--r-av:6px;--r-card:6px;--orb-r:10px;--msg-anim:typein;--msg-dur:.45s;
+  --deco:radial-gradient(1.2px 1.2px at 20px 30px,#fff,transparent),radial-gradient(1px 1px at 110px 90px,#fff,transparent),radial-gradient(1.4px 1.4px at 200px 40px,#9fd,transparent),radial-gradient(1px 1px at 260px 150px,#fff,transparent);--deco-size:300px 200px;--deco-anim:twinkle 4s ease-in-out infinite}
+[data-theme=malam] body{font-size:14.5px}
+[data-theme=malam] .bubble{background:transparent;color:var(--accent);border:1px solid var(--accent);box-shadow:none}
+[data-theme=malam] .bubble::before{content:'> '}
+[data-theme=malam] .md pre{border:1px solid var(--line)}
+
+/* Ungu: neon futuristik, sudut terpotong, grid bergerak, masuk glitch */
+[data-theme=ungu]{--font:'Space Grotesk';--r-btn:10px;--r-bubble:4px;--r-box:6px;--r-av:6px;--r-card:4px;--orb-r:18%;--orb-rot:45deg;--msg-anim:glitchin;--msg-dur:.45s;
+  --deco:linear-gradient(color-mix(in srgb,var(--accent) 16%,transparent) 1px,transparent 1px) 0 0/44px 44px,linear-gradient(90deg,color-mix(in srgb,var(--accent) 16%,transparent) 1px,transparent 1px) 0 0/44px 44px,radial-gradient(520px 300px at 50% -5%,color-mix(in srgb,var(--accent) 40%,transparent),transparent 70%);--deco-size:auto;--deco-anim:grid 6s linear infinite}
+[data-theme=ungu] body::before{-webkit-mask-image:linear-gradient(#000,transparent 85%);mask-image:linear-gradient(#000,transparent 85%)}
+[data-theme=ungu] :is(.bubble,.chip,.ghost,#model,.fext){clip-path:polygon(0 0,calc(100% - 10px) 0,100% 10px,100% 100%,10px 100%,0 calc(100% - 10px))}
+[data-theme=ungu] .box{box-shadow:0 0 0 1px var(--accent),0 0 26px color-mix(in srgb,var(--accent) 45%,transparent)}
+[data-theme=ungu] .heroLogo{box-shadow:0 0 30px color-mix(in srgb,var(--accent) 55%,transparent)}
+[data-theme=ungu] #empty h1{text-shadow:0 0 22px color-mix(in srgb,var(--accent) 60%,transparent)}
+
+/* ===== Mode ngobrol layar penuh ===== */
+#talkUI{position:fixed;inset:0;z-index:20;background:color-mix(in srgb,var(--bg) 93%,transparent);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4rem;padding:1.5rem 1.2rem calc(1.5rem + env(safe-area-inset-bottom));text-align:center;border:none;box-shadow:none}
+#talkUI[hidden]{display:none!important}
+.orb{position:relative;width:132px;height:132px;border:none;padding:0;background:radial-gradient(circle at 30% 28%,color-mix(in srgb,var(--accent) 55%,#fff),var(--accent) 62%);border-radius:var(--orb-r);transform:rotate(var(--orb-rot));display:grid;place-items:center;margin-bottom:1.6rem;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;box-shadow:0 12px 40px color-mix(in srgb,var(--accent) 45%,transparent);transition:transform .2s}
+.orb::before,.orb::after{content:'';position:absolute;inset:0;border:2px solid var(--accent);border-radius:inherit;opacity:0;pointer-events:none}
+.orb:active{transform:rotate(var(--orb-rot)) scale(.94)}
+#talkUI[data-state=listen] .orb::before{animation:ring 1.6s ease-out infinite}
+#talkUI[data-state=listen] .orb::after{animation:ring 1.6s ease-out .8s infinite}
+#talkUI[data-state=hold] .orb{transform:rotate(var(--orb-rot)) scale(1.1)}
+#talkUI[data-state=hold] .orb::before{animation:ring .9s ease-out infinite}
+#talkUI[data-state=think] .orb{animation:blink 1s infinite}
+.bars{display:flex;gap:6px;align-items:center;height:56px;transform:rotate(calc(var(--orb-rot) * -1))}
+.bars i{width:7px;height:100%;border-radius:4px;background:var(--accent-ink);opacity:.85;transform:scaleY(.25)}
+#talkUI[data-state=speak] .bars i{animation:bar .5s ease-in-out infinite alternate}
+#talkUI[data-state=hold] .bars i,#talkUI[data-state=listen] .bars i{animation:bar .9s ease-in-out infinite alternate}
+.bars i:nth-child(2){animation-delay:.1s!important}.bars i:nth-child(3){animation-delay:.2s!important}.bars i:nth-child(4){animation-delay:.3s!important}.bars i:nth-child(5){animation-delay:.15s!important}
+#talkStatus{font-weight:700;font-size:1.15rem}
+#talkText{color:var(--muted);font-size:.95rem;min-height:1.5em;max-height:26vh;overflow-y:auto;max-width:560px}
+#talkHelp{color:var(--muted);font-size:.8rem;margin:.6rem 0 1rem}
+#talkEnd{border-radius:var(--r-btn)}
 @media (max-width:440px){.bname{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style>
@@ -157,12 +260,12 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 <main id="chat"><div class="wrap" id="list">
   <section id="empty">
     <img class="heroLogo" src="/logo.svg" alt="">
-    <h1>Mau tanya apa hari ini?</h1>
+    <h1 id="heroH">Mau tanya apa hari ini?</h1>
     <p>Ketik, kirim gambar, video, atau dokumen. Bisa juga ngobrol pakai suara.</p>
     <div class="chips">
-      <button class="chip" type="button">Jelaskan cara kerja blockchain dengan sederhana</button>
-      <button class="chip" type="button">Buatkan kode HTML untuk tombol animasi</button>
-      <button class="chip" type="button">Terjemahkan ke bahasa Inggris: selamat pagi, apa kabar?</button>
+      <button class="chip" type="button">Buatkan presentasi PowerPoint tentang AI di sekolah</button>
+      <button class="chip" type="button">Buatkan Excel anggaran bulanan</button>
+      <button class="chip" type="button">Buatkan gambar kucing astronot di bulan</button>
     </div>
   </section>
 </div></main>
@@ -172,11 +275,13 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 <form class="composer" id="form">
   <div id="menu" hidden>
     <button type="button" data-act="file">Lampirkan file<small>Gambar, video, PDF, Word, Excel, PowerPoint, ZIP, teks, kode</small></button>
+    <button type="button" data-act="pdf">PDF ke Word<small>Ubah PDF jadi DOCX, struktur tetap rapi</small></button>
     <button type="button" data-act="gen">Buat gambar<small>Tulis deskripsi, AI menggambarkannya</small></button>
     <button type="button" data-act="talk">Ngobrol suara<small>Bicara langsung dengan AI</small></button>
   </div>
   <div class="box">
     <input type="file" id="file" multiple hidden>
+    <input type="file" id="pdfIn" accept=".pdf,application/pdf" hidden>
     <button type="button" class="ic" id="plus" aria-label="Tambah lampiran atau fitur" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <textarea id="prompt" rows="1" placeholder="Tanya GoRif AI..." aria-label="Pesan"></textarea>
     <button type="button" class="ic" id="mic" aria-label="Ketik dengan suara"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
@@ -186,9 +291,10 @@ header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:c
 </form>
 
 <div id="talkUI" data-state="listen" hidden>
-  <div class="orb"></div>
+  <button type="button" class="orb" id="orb" aria-label="Ketuk untuk kirim atau hentikan AI, tahan untuk menyela"><span class="bars"><i></i><i></i><i></i><i></i><i></i></span></button>
   <p id="talkStatus">Mendengarkan...</p>
   <p id="talkText"></p>
+  <p id="talkHelp">Ketuk bola: kirim atau hentikan AI. Tahan bola: menyela AI lalu bicara.</p>
   <button type="button" id="talkEnd">Selesai</button>
 </div>
 
@@ -203,13 +309,16 @@ let sending = false;
 let serverImg = false;   // true kalau Cloudflare terpasang di server
 
 const THEMES = [['zamrud','Zamrud','#0b8f7e'],['laut','Biru laut','#0a79b8'],['pink','Soft pink','#e88fae'],
-  ['lavender','Lavender','#7a5ce0'],['sunset','Sunset','#e0661f'],['malam','Malam','#171b22']];
+  ['lavender','Lavender','#7a5ce0'],['sunset','Sunset','#e0661f'],['malam','Malam','#171b22'],['ungu','Ungu','#9b4dff']];
+const HERO = { zamrud:'Mau tanya apa hari ini?', laut:'Ayo selam ke ide barumu', pink:'Hai kak! Mau dibantu apa? 💕', lavender:'Apa yang sedang kamu pikirkan?', sunset:'Siap bikin sesuatu hari ini!', malam:'> apa yang mau dikerjakan?', ungu:'Sistem siap. Perintahmu?' };
+const theme = () => document.documentElement.dataset.theme || 'zamrud';
 function setTheme(t){
   document.documentElement.dataset.theme = t;
   store.set('gorif-theme', t);
   document.querySelectorAll('#themeMenu button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.t === t));
   const m = document.querySelector('meta[name=theme-color]');
   if (m) m.content = getComputedStyle(document.body).getPropertyValue('--surface').trim() || '#fff';
+  const hh = document.getElementById('heroH'); if (hh) hh.textContent = HERO[t] || HERO.zamrud;
 }
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -250,6 +359,9 @@ function renderMarkdown(el, text) {
   el.innerHTML = DOMPurify.sanitize(marked.parse(text, { breaks: true }));
   el.querySelectorAll('a').forEach((a) => { a.target = '_blank'; a.rel = 'noopener noreferrer'; });
   el.querySelectorAll('table').forEach((t) => { const w = document.createElement('div'); w.className = 'tbl'; t.replaceWith(w); w.appendChild(t); });
+  el.querySelectorAll('pre > code.language-gorif-file').forEach((code) => {
+    try { const card = specCard(JSON.parse(code.textContent)); code.parentElement.replaceWith(card); } catch { /* bukan JSON valid: tampil sebagai kode biasa */ }
+  });
   el.querySelectorAll('pre').forEach((pre) => {
     const b = document.createElement('button');
     b.type = 'button'; b.className = 'copy'; b.textContent = 'Salin';
@@ -288,6 +400,17 @@ function addAI(inner, cls = '') {
   return row;
 }
 
+// Suara tiap tema: [kecepatan, nada]
+const VOICE = { zamrud:[1,1], laut:[.95,.95], pink:[1.05,1.3], lavender:[.92,1.1], sunset:[1.12,1.05], malam:[.98,.8], ungu:[1,.85] };
+let speakId = 0;
+function speak(text, done) {
+  const my = ++speakId; speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text); u.lang = 'id-ID';
+  [u.rate, u.pitch] = VOICE[theme()] || [1, 1];
+  u.onend = u.onerror = () => { if (my === speakId && done) done(); };
+  speechSynthesis.speak(u);
+}
+
 function addReply(text) {
   const md = document.createElement('div'); md.className = 'md';
   renderMarkdown(md, text);
@@ -295,14 +418,203 @@ function addReply(text) {
   const acts = document.createElement('div'); acts.className = 'actions';
   const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = 'Salin';
   copy.onclick = () => navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Tersalin'; setTimeout(() => (copy.textContent = 'Salin'), 1500); });
-  const speak = document.createElement('button'); speak.type = 'button'; speak.textContent = 'Dengarkan';
-  speak.onclick = () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain(text)); u.lang = 'id-ID'; speechSynthesis.speak(u); };
-  acts.append(copy, speak);
+  const speak_ = document.createElement('button'); speak_.type = 'button'; speak_.textContent = 'Dengarkan';
+  speak_.onclick = () => speak(plain(text));
+  acts.append(copy, speak_);
   row.querySelector('.body').appendChild(acts);
 }
 
 function addError(msg) { const d = document.createElement('div'); d.textContent = msg; hideEmpty(); return addAI(d, 'error'); }
 const dotsEl = () => { const d = document.createElement('div'); d.className = 'dots'; d.innerHTML = '<i></i><i></i><i></i>'; return d; };
+
+
+// ---------- Membuat file (PPTX, DOCX, XLSX, teks, ZIP) ----------
+const safeName = (n, ext) => {
+  let s = String(n || 'dokumen').replace(/[\\/:*?"<>|]/g, '').trim().slice(0, 80) || 'dokumen';
+  if (ext && !s.toLowerCase().endsWith('.' + ext)) s += '.' + ext;
+  return s;
+};
+function saveBlob(blob, name) {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+function fileCard({ name, ext, info, make }) {
+  const c = document.createElement('div'); c.className = 'fcard';
+  c.innerHTML = '<span class="fext"></span><div><b></b><small></small></div><button type="button">Unduh</button>';
+  c.querySelector('.fext').textContent = ext.toUpperCase().slice(0, 5);
+  c.querySelector('b').textContent = name; c.querySelector('small').textContent = info;
+  const btn = c.querySelector('button');
+  btn.onclick = async () => {
+    btn.disabled = true; btn.textContent = 'Menyiapkan...';
+    c.querySelector('.err')?.remove();
+    try { const blob = await make(); if (blob) saveBlob(blob, name); btn.textContent = 'Unduh lagi'; }
+    catch (e) { btn.textContent = 'Coba lagi'; const m = document.createElement('div'); m.className = 'err'; m.textContent = e.message; c.querySelector('div').appendChild(m); }
+    btn.disabled = false;
+  };
+  return c;
+}
+const accentHex = () => { const a = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); return /^#[0-9a-f]{6}$/i.test(a) ? a.slice(1) : '0B8F7E'; };
+const text_ = (v) => String(v == null ? '' : v);
+
+function specCard(s) {
+  const t = s.type;
+  if (t === 'pptx') {
+    const name = safeName(s.name, 'pptx'), slides = Array.isArray(s.slides) ? s.slides : [];
+    if (!slides.length) throw new Error('kosong');
+    return fileCard({ name, ext: 'pptx', info: `PowerPoint, ${slides.length} slide`, make: async () => {
+      await loadScript(LIB.pptx);
+      const p = new PptxGenJS(), ac = accentHex(); p.layout = 'LAYOUT_WIDE';
+      slides.forEach((sl, i) => {
+        const x = p.addSlide();
+        if (i === 0) {
+          x.background = { color: ac };
+          x.addText(text_(sl.title), { x: .8, y: 2.3, w: 11.7, h: 1.5, fontSize: 40, bold: true, color: 'FFFFFF' });
+          if (sl.subtitle) x.addText(text_(sl.subtitle), { x: .8, y: 3.9, w: 11.7, h: 1, fontSize: 20, color: 'FFFFFF' });
+        } else {
+          x.addShape(p.ShapeType.rect, { x: 0, y: 0, w: .25, h: 7.5, fill: { color: ac } });
+          x.addText(text_(sl.title), { x: .7, y: .4, w: 12, h: 1, fontSize: 30, bold: true, color: ac });
+          x.addText((sl.bullets || []).map((b) => ({ text: text_(b), options: { bullet: true, breakLine: true } })), { x: .8, y: 1.6, w: 11.8, h: 5, fontSize: 20, color: '222222', valign: 'top', paraSpaceAfter: 10 });
+        }
+        if (sl.notes) x.addNotes(text_(sl.notes));
+      });
+      await p.writeFile({ fileName: name });
+      return null;
+    } });
+  }
+  if (t === 'docx') {
+    const name = safeName(s.name, 'docx'), blocks = Array.isArray(s.blocks) ? s.blocks : [];
+    if (!blocks.length) throw new Error('kosong');
+    return fileCard({ name, ext: 'docx', info: 'Dokumen Word', make: async () => {
+      await loadScript(LIB.docxlib);
+      const D = window.docx, H = [null, D.HeadingLevel.HEADING_1, D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_3];
+      const out = [];
+      for (const b of blocks) {
+        if (b.h) out.push(new D.Paragraph({ text: text_(b.text), heading: H[Math.min(3, Math.max(1, +b.h || 1))] }));
+        else if (b.p != null) out.push(new D.Paragraph({ text: text_(b.p), spacing: { after: 140 } }));
+        else if (b.ul) b.ul.forEach((x) => out.push(new D.Paragraph({ text: text_(x), bullet: { level: 0 } })));
+        else if (b.ol) b.ol.forEach((x, i) => out.push(new D.Paragraph({ text: `${i + 1}. ${text_(x)}`, indent: { left: 360 } })));
+        else if (b.table) out.push(tableOf(D, b.table));
+      }
+      return D.Packer.toBlob(new D.Document({ sections: [{ children: out }] }));
+    } });
+  }
+  if (t === 'xlsx') {
+    const name = safeName(s.name, 'xlsx'), sheets = Array.isArray(s.sheets) ? s.sheets : [];
+    if (!sheets.length) throw new Error('kosong');
+    return fileCard({ name, ext: 'xlsx', info: `Excel, ${sheets.length} sheet`, make: async () => {
+      await loadScript(LIB.xlsx);
+      const wb = XLSX.utils.book_new();
+      sheets.forEach((sh, i) => {
+        const rows = sh.rows || [], ws = XLSX.utils.aoa_to_sheet(rows);
+        Object.keys(ws).forEach((k) => { const c = ws[k]; if (k[0] !== '!' && typeof c.v === 'string' && c.v[0] === '=') { ws[k] = { t: 'n', f: c.v.slice(1) }; } });
+        ws['!cols'] = (rows[0] || []).map((_, c) => ({ wch: Math.min(40, Math.max(10, ...rows.map((r) => text_(r[c]).length + 2))) }));
+        XLSX.utils.book_append_sheet(wb, ws, text_(sh.name || 'Sheet' + (i + 1)).replace(/[\\/?*\[\]:]/g, '').slice(0, 31) || 'Sheet' + (i + 1));
+      });
+      XLSX.writeFile(wb, name);
+      return null;
+    } });
+  }
+  if (t === 'zip') {
+    const name = safeName(s.name, 'zip'), fs = Array.isArray(s.files) ? s.files : [];
+    if (!fs.length) throw new Error('kosong');
+    return fileCard({ name, ext: 'zip', info: `ZIP, ${fs.length} file`, make: async () => {
+      await loadScript(LIB.zip);
+      const z = new JSZip(); fs.forEach((f) => z.file(safeName(f.name).replace(/^\.+/, ''), text_(f.content)));
+      return z.generateAsync({ type: 'blob' });
+    } });
+  }
+  if (t === 'file') {
+    const name = safeName(s.name || 'file.txt'), content = text_(s.content);
+    return fileCard({ name, ext: name.split('.').pop(), info: `${content.length} karakter`, make: async () => new Blob([content], { type: 'text/plain;charset=utf-8' }) });
+  }
+  throw new Error('tipe tidak dikenal');
+}
+function tableOf(D, rows) {
+  const w = Math.max(...rows.map((r) => r.length));
+  return new D.Table({ width: { size: 100, type: D.WidthType.PERCENTAGE }, rows: rows.map((r, ri) => new D.TableRow({ children: Array.from({ length: w }, (_, c) => new D.TableCell({ children: [new D.Paragraph({ children: [new D.TextRun({ text: text_(r[c]), bold: ri === 0 })] })] })) })) });
+}
+
+// ---------- PDF ke Word (di browser, tanpa API) ----------
+// Menyusun ulang baris dari posisi teks: judul (ukuran font), paragraf, daftar, tabel, rata tengah, halaman.
+async function pdfToDocx(buf) {
+  await Promise.all([loadScript(LIB.pdf), loadScript(LIB.docxlib)]);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfWorker;
+  const D = window.docx, pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  const pages = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const pg = await pdf.getPage(n), W = pg.getViewport({ scale: 1 }).width;
+    const its = (await pg.getTextContent()).items.filter((i) => i.str.trim()).map((i) => ({ s: i.str, x: i.transform[4], y: i.transform[5], h: Math.abs(i.transform[3]) || i.height || 10, w: i.width }));
+    its.sort((a, b) => b.y - a.y || a.x - b.x);
+    const lines = [];
+    for (const it of its) {
+      const L = lines.find((l) => Math.abs(l.y - it.y) < Math.min(l.h, it.h) * .5);
+      if (L) { L.items.push(it); L.h = Math.max(L.h, it.h); } else lines.push({ y: it.y, h: it.h, items: [it] });
+    }
+    lines.sort((a, b) => b.y - a.y);
+    for (const L of lines) {
+      L.items.sort((a, b) => a.x - b.x);
+      L.cells = []; let end = null, cur = '';
+      for (const it of L.items) {
+        const gap = end == null ? 0 : it.x - end;
+        if (end != null && gap > L.h * 2.2) { L.cells.push(cur.trim()); cur = ''; }
+        else if (end != null && gap > L.h * .15) cur += ' ';
+        cur += it.s; end = it.x + it.w;
+      }
+      L.cells.push(cur.trim());
+      L.x0 = L.items[0].x; L.text = L.cells.join(' ');
+      L.mid = (L.x0 + end) / 2;
+      L.center = L.cells.length === 1 && Math.abs(L.mid - W / 2) < W * .04 && L.x0 > W * .15;
+    }
+    pages.push(lines);
+  }
+  const all = pages.flat();
+  if (!all.length) throw new Error('PDF ini berisi gambar hasil scan, jadi tidak ada teks yang bisa diubah.');
+  const sizes = {}; all.forEach((l) => { const k = Math.round(l.h); sizes[k] = (sizes[k] || 0) + l.text.length; });
+  const body = +Object.entries(sizes).sort((a, b) => b[1] - a[1])[0][0];
+  const kids = []; let para = null, rows = null, tables = 0;
+  const HL = [D.HeadingLevel.HEADING_1, D.HeadingLevel.HEADING_2, D.HeadingLevel.HEADING_3];
+  const flush = () => {
+    if (para) kids.push(new D.Paragraph({ children: [new D.TextRun(para.text)], alignment: para.center ? D.AlignmentType.CENTER : undefined, spacing: { after: 120 }, pageBreakBefore: para.pb })), para = null;
+    if (rows) { kids.push(tableOf(D, rows), new D.Paragraph('')); rows = null; tables++; }
+  };
+  let pb = false;
+  pages.forEach((lines, pi) => {
+    pb = pi > 0; let prev = null;
+    for (const L of lines) {
+      const gap = prev ? prev.y - L.y : 0, ratio = L.h / body;
+      const pbNow = pb; pb = false;
+      if (L.cells.length > 1 && L.cells.every((c) => c)) {
+        if (!rows || rows[0].length !== L.cells.length) { flush(); rows = []; }
+        rows.push(L.cells); prev = L; continue;
+      }
+      const joined = L.text;
+      if (ratio >= 1.25 && L.cells.length === 1 && joined.length < 160) {
+        flush(); kids.push(new D.Paragraph({ text: joined, heading: HL[ratio >= 1.7 ? 0 : ratio >= 1.4 ? 1 : 2], alignment: L.center ? D.AlignmentType.CENTER : undefined, pageBreakBefore: pbNow }));
+      } else if (/^([•▪◦·●○-]|–|\*)\s+/.test(joined)) {
+        flush(); kids.push(new D.Paragraph({ text: joined.replace(/^([•▪◦·●○-]|–|\*)\s+/, ''), bullet: { level: 0 }, pageBreakBefore: pbNow }));
+      } else if (/^\d+[.)]\s+/.test(joined)) {
+        flush(); kids.push(new D.Paragraph({ text: joined, indent: { left: 360 }, pageBreakBefore: pbNow }));
+      } else if (para && !pbNow && !L.center && gap < L.h * 1.7 && L.x0 - para.x0 < L.h * 1.2) {
+        para.text = /[a-z]-$/.test(para.text) && /^[a-z]/.test(joined) ? para.text.slice(0, -1) + joined : para.text + ' ' + joined;
+      } else { flush(); para = { text: joined, x0: L.x0, center: L.center, pb: pbNow }; }
+      prev = L;
+    }
+    flush();
+  });
+  flush();
+  return { blob: await D.Packer.toBlob(new D.Document({ sections: [{ children: kids }] })), pages: pdf.numPages, tables };
+}
+$('pdfIn').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  addUser('', [], [f.name]);
+  const box = document.createElement('div'); box.appendChild(dotsEl()); const row = addAI(box);
+  try {
+    const r = await pdfToDocx(await f.arrayBuffer());
+    box.replaceChildren(fileCard({ name: safeName(f.name.replace(/\.pdf$/i, ''), 'docx'), ext: 'docx', info: `Word, ${r.pages} halaman${r.tables ? `, ${r.tables} tabel` : ''}`, make: async () => r.blob }));
+    const n = document.createElement('p'); n.className = 'pr'; n.textContent = 'Judul, paragraf, daftar, tabel, dan halaman dipertahankan. Gambar dan tata letak banyak kolom belum ikut.'; box.appendChild(n);
+  } catch (err) { box.textContent = err.message || 'PDF tidak bisa diubah.'; row.classList.add('error'); }
+  scrollDown();
+};
 
 // ---------- Membaca file ----------
 const loaded = {};
@@ -318,6 +630,8 @@ const LIB = {
   pdfWorker: CDN + 'pdfjs-dist@3.11.174/build/pdf.worker.min.js',
   docx: CDN + 'mammoth@1.8.0/mammoth.browser.min.js',
   xlsx: CDN + 'xlsx@0.18.5/dist/xlsx.full.min.js',
+  pptx: CDN + 'pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+  docxlib: CDN + 'docx@8.5.0/build/index.js',
 };
 const MAX_FILE = 30000;   // karakter per file (batas kirim ke AI)
 const clip = (s, n = MAX_FILE) => (s.length > n ? s.slice(0, n) + `\n...[dipotong, ${s.length - n} karakter lagi tidak dikirim]` : s);
@@ -473,6 +787,7 @@ document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeM
 menu.querySelectorAll('button').forEach((b) => (b.onclick = () => {
   closeMenu();
   if (b.dataset.act === 'file') $('file').click();
+  if (b.dataset.act === 'pdf') $('pdfIn').click();
   if (b.dataset.act === 'gen') setGen(true);
   if (b.dataset.act === 'talk') startTalk();
 }));
@@ -503,7 +818,7 @@ async function genImage(prompt, fromChat) {
   const box = document.createElement('div'); box.className = 'gen'; box.appendChild(dotsEl());
   const row = addAI(box);
   const fail = (msg) => { box.textContent = msg; row.classList.add('error'); };
-  const show = (src, label, note) => {
+  const show = (src, label, note, better) => {
     history.push({ role: 'user', text: shown }, { role: 'model', text: `[Gambar sudah dibuat dari deskripsi: ${prompt}]` });
     const img = new Image(); img.alt = prompt; img.src = src;
     const acts = document.createElement('div'); acts.className = 'actions';
@@ -511,7 +826,9 @@ async function genImage(prompt, fromChat) {
     if (src.startsWith('data:')) l.download = 'gorif-gambar.jpg'; else { l.target = '_blank'; l.rel = 'noopener'; }
     acts.appendChild(l);
     if (note) { const s = document.createElement('span'); s.textContent = note; s.style.cssText = 'color:var(--muted);font-size:.8rem;padding:.2rem .5rem'; acts.appendChild(s); }
-    box.replaceChildren(img, acts); scrollDown();
+    box.replaceChildren(img, acts);
+    if (better && better !== prompt) { const dt = document.createElement('details'); dt.className = 'pr'; dt.innerHTML = '<summary>Prompt yang disempurnakan AI</summary><p></p>'; dt.querySelector('p').textContent = better; box.appendChild(dt); }
+    scrollDown();
   };
 
   if (serverImg) {
@@ -519,7 +836,7 @@ async function genImage(prompt, fromChat) {
       const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ imageGen: true, prompt }) });
       const d = await res.json();
       if (!res.ok) return fail(d.error || 'Pembuat gambar sedang bermasalah.');
-      show(d.image, 'Simpan gambar', d.left == null ? '' : `Sisa ${d.left} gambar hari ini`);
+      show(d.image, 'Simpan gambar', d.left == null ? '' : `Sisa ${d.left} gambar hari ini`, d.better);
     } catch { fail('Koneksi terputus. Periksa internet lalu coba lagi.'); }
     return;
   }
@@ -557,7 +874,7 @@ async function ask(text, { voice = false, accepted } = {}) {
     const res = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, images: images.map(({ mime, data }) => ({ mime, data })) }),
+      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, persona: theme(), images: images.map(({ mime, data }) => ({ mime, data })) }),
     });
     const data = await res.json();
     wait.remove();
@@ -583,39 +900,57 @@ if (SR) {
 } else $('mic').style.display = 'none';
 
 // ---------- Suara: mode ngobrol ----------
-let talking = false, recog = null, silent = 0;
+// Ketuk bola: kirim ucapan (saat mendengar) atau hentikan AI lalu dengarkan (saat AI bicara).
+// Tahan bola: sela AI, bicara selama ditahan, lepas untuk kirim.
+let talking = false, recog = null, silent = 0, turnId = 0;
 const setTalk = (state, status, heard = '') => { $('talkUI').dataset.state = state; $('talkStatus').textContent = status; $('talkText').textContent = heard; };
 function startTalk() {
   if (!SR) return addError('Browser ini belum mendukung mode suara. Pakai Chrome atau Edge.');
   talking = true; silent = 0; $('talkUI').hidden = false; listen();
 }
 function stopTalk(why) {
-  talking = false; $('talkUI').hidden = true;
-  try { recog && recog.abort(); } catch {}
+  talking = false; turnId++; speakId++; $('talkUI').hidden = true;
+  const r = recog; recog = null; try { r && r.abort(); } catch {}
   speechSynthesis.cancel();
   if (why) addError(why);
 }
-function listen() {
+function listen(hold) {
   if (!talking) return;
-  setTalk('listen', 'Mendengarkan... silakan bicara');
+  setTalk(hold ? 'hold' : 'listen', hold ? 'Aku dengar... lepas untuk kirim' : 'Mendengarkan...');
   let said = '';
-  recog = new SR(); recog.lang = 'id-ID'; recog.interimResults = true; recog.continuous = false;
-  recog.onresult = (e) => { said = [...e.results].map((r) => r[0].transcript).join(' '); $('talkText').textContent = said; };
-  recog.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') stopTalk('Izin mikrofon ditolak. Aktifkan di pengaturan browser.'); };
-  recog.onend = async () => {
-    if (!talking) return;
-    if (!said.trim()) { if (++silent >= 4) return stopTalk('Mode ngobrol dihentikan karena tidak ada suara.'); return setTimeout(listen, 300); }
-    silent = 0; setTalk('think', 'Berpikir...', said);
+  const my = recog = new SR(); my.lang = 'id-ID'; my.interimResults = true; my.continuous = !!hold;
+  my.onresult = (e) => { said = [...e.results].map((r) => r[0].transcript).join(' '); $('talkText').textContent = said; };
+  my.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') stopTalk('Izin mikrofon ditolak. Aktifkan di pengaturan browser.'); };
+  my.onend = async () => {
+    if (!talking || recog !== my) return;
+    if (!said.trim()) { if (!hold && ++silent >= 4) return stopTalk('Mode ngobrol dihentikan karena tidak ada suara.'); return setTimeout(() => recog === my && listen(), 300); }
+    silent = 0; const turn = ++turnId; setTalk('think', 'Berpikir...', said);
     const reply = await ask(said.trim(), { voice: true });
-    if (!talking) return;
-    if (!reply) { setTalk('think', 'Ada kendala. Coba bicara lagi.'); return setTimeout(listen, 1500); }
-    setTalk('speak', 'Berbicara... (tekan Selesai untuk berhenti)', plain(reply));
-    speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(plain(reply)); u.lang = 'id-ID'; u.onend = u.onerror = () => listen();
-    speechSynthesis.speak(u);
+    if (!talking || turn !== turnId) return;   // sudah disela atau ditutup
+    if (!reply) { setTalk('think', 'Ada kendala. Coba bicara lagi.'); return setTimeout(() => talking && turn === turnId && listen(), 1500); }
+    setTalk('speak', 'Berbicara... ketuk bola untuk menghentikan', plain(reply));
+    speak(plain(reply), () => talking && turn === turnId && listen());
   };
-  try { recog.start(); } catch {}
+  try { my.start(); } catch {}
 }
+function interrupt() {   // dipakai saat bola ditahan
+  turnId++; speakId++; speechSynthesis.cancel();
+  const old = recog; recog = null; try { old && old.abort(); } catch {}
+  setTimeout(() => listen(true), 150);
+}
+const orb = $('orb'); let holdTimer = null, held = false;
+const release = () => { held = false; try { recog && recog.stop(); } catch {}; };
+orb.oncontextmenu = (e) => e.preventDefault();
+orb.onpointerdown = (e) => { e.preventDefault(); held = false; holdTimer = setTimeout(() => { held = true; interrupt(); }, 350); };
+orb.onpointerup = () => {
+  if (holdTimer === null) return;
+  clearTimeout(holdTimer); holdTimer = null;
+  if (held) return release();
+  const st = $('talkUI').dataset.state;
+  if (st === 'speak') { turnId++; speakId++; speechSynthesis.cancel(); listen(); }
+  else if (st === 'listen') { try { recog && recog.stop(); } catch {} }
+};
+orb.onpointercancel = orb.onpointerleave = () => { if (holdTimer === null) return; clearTimeout(holdTimer); holdTimer = null; if (held) release(); };
 $('talkEnd').onclick = () => stopTalk();
 
 // ---------- Input ----------
