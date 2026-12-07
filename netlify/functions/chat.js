@@ -13,7 +13,6 @@ const MODELS = [
   { id: 'openrouter-free', name: 'OpenRouter Gratis', provider: 'openai', url: 'https://openrouter.ai/api/v1/chat/completions', model: 'openrouter/free', key: 'OPENROUTER_API_KEY', vision: true },
 ];
 
-const SYSTEM = 'Kamu adalah GoRif AI, asisten cerdas, ramah, dan langsung pada intinya. Jawab dalam bahasa pengguna. Gunakan Markdown seperlunya. Aplikasi ini punya pembuat gambar: kalau pengguna minta dibuatkan gambar, arahkan dia menulis permintaan seperti "buatkan gambar kucing astronot", dan jangan pernah bilang kamu tidak bisa membuat gambar.' + FILE_RULES;
 const FILE_RULES = ' Kalau pengguna minta dibuatkan file (PowerPoint/PPT, Word/DOCX, Excel/XLSX, file teks atau kode seperti txt, py, js, css, html, json, csv, md, atau ZIP), jangan pernah bilang kamu tidak bisa. Tulis satu kalimat pembuka, lalu satu blok kode berlabel gorif-file berisi JSON valid. Walau permintaannya singkat, isi dengan lengkap, rapi, dan profesional (tambahkan struktur dan isi yang masuk akal sendiri). Bentuk JSON: '
   + '{"type":"pptx","name":"judul","slides":[{"title":"...","subtitle":"hanya slide pertama"},{"title":"...","bullets":["maks 5 poin singkat"],"notes":"..."}]} (6-10 slide); '
   + '{"type":"docx","name":"judul","blocks":[{"h":1,"text":"..."},{"p":"..."},{"ul":["..."]},{"ol":["..."]},{"table":[["Kolom A","Kolom B"],["isi","isi"]]}]}; '
@@ -30,6 +29,7 @@ const PERSONAS = {
   malam: 'Gaya bicara: santai, singkat, cool, to the point, sedikit humor kering.',
   ungu: 'Gaya bicara: misterius, elegan, futuristik, seperti AI sci-fi yang ramah dan to the point.',
 };
+const SYSTEM = 'Kamu adalah GoRif AI, asisten cerdas, ramah, dan langsung pada intinya. Jawab dalam bahasa pengguna. Gunakan Markdown seperlunya. Aplikasi ini punya pembuat gambar: kalau pengguna minta dibuatkan gambar, arahkan dia menulis permintaan seperti "buatkan gambar kucing astronot", dan jangan pernah bilang kamu tidak bisa membuat gambar.' + FILE_RULES;
 const VOICE_RULE = ' Ini percakapan suara: jawab singkat dan natural (1-3 kalimat), tanpa Markdown, tanpa daftar, tanpa emoji.';
 
 const json = (statusCode, obj) => ({
