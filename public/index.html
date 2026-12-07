@@ -195,6 +195,7 @@ const authHeaders = () => (ownerKey ? { 'x-owner': encodeURIComponent(ownerKey) 
 fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) => {
   models = d.models || [];
   serverImg = !!d.imageGen;
+  imgNote = d.imageGen ? ' Gambar: Cloudflare aktif.' : ' Gambar: mode cadangan' + (d.imageMissing && d.imageMissing.length ? ` (server belum membaca: ${d.imageMissing.join(', ')})` : '') + '.';
   if ('limit' in d) setQuota(d.used, d.limit);
   if (!models.length) {
     modelEl.innerHTML = '<option>Belum ada model</option>';
@@ -206,9 +207,11 @@ fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) =>
 }).catch(() => { modelEl.innerHTML = '<option>Offline</option>'; });
 
 const BASE_HINT = 'AI bisa salah. Periksa kembali info penting.';
+let imgNote = '';
 function setQuota(used, limit) {
-  $('quota').textContent = limit === null ? BASE_HINT + ' Mode owner: tanpa batas.'
-    : used == null ? BASE_HINT : `${BASE_HINT} Sisa ${Math.max(0, limit - used)} dari ${limit} pesan hari ini.`;
+  const base = BASE_HINT + imgNote;
+  $('quota').textContent = limit === null ? base + ' Mode owner: tanpa batas.'
+    : used == null ? base : `${base} Sisa ${Math.max(0, limit - used)} dari ${limit} pesan hari ini.`;
 }
 modelEl.onchange = () => store.set('gorif-model', modelEl.value);
 

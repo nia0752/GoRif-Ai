@@ -145,7 +145,7 @@ exports.handler = async (event) => {
   if (event.httpMethod === 'GET') {
     let used = null;
     if (!owner) { try { used = await count(openStore(), `${d}/${ip}`); } catch (e) { console.error(e.message); } }
-    return json(200, { models: available().map(({ id, name, vision }) => ({ id, name, vision: !!vision })), used, limit: owner ? null : DAILY, imageGen: !!(CF_ID && CF_TOKEN) });
+    return json(200, { models: available().map(({ id, name, vision }) => ({ id, name, vision: !!vision })), used, limit: owner ? null : DAILY, imageGen: !!(CF_ID && CF_TOKEN), imageMissing: ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'].filter((k) => !process.env[k]) });
   }
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method tidak diizinkan.' });
 
