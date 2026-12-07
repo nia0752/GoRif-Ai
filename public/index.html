@@ -180,6 +180,7 @@ let models = [];
 let pending = [];     // lampiran: {name, kind, status, images, text, thumb, dur}
 let genMode = false;
 let sending = false;
+let serverImg = false;   // true kalau Cloudflare terpasang di server
 
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
@@ -193,6 +194,7 @@ const authHeaders = () => (ownerKey ? { 'x-owner': encodeURIComponent(ownerKey) 
 
 fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) => {
   models = d.models || [];
+  serverImg = !!d.imageGen;
   if ('limit' in d) setQuota(d.used, d.limit);
   if (!models.length) {
     modelEl.innerHTML = '<option>Belum ada model</option>';
@@ -454,28 +456,48 @@ function setGen(on) {
 const IMG_REQ = /\b(buat(kan|in)?|bikin(kan|in)?|gambar(kan)?|lukis(kan)?|generate|create|draw|make|design|desain(kan)?)\b[^.?!\n]{0,40}\b(gambar|foto|ilustrasi|lukisan|poster|wallpaper|image|picture|illustration|drawing)\b|^\s*(gambar(kan)?|lukis(kan)?|draw)\s+\S+/i;
 const NOT_IMG = /\b(kode|code|html|css|script|program|fungsi|function|jelaskan|jelasin|apa itu|cara|rumus|deskripsikan|describe|explain)\b/i;
 const wantsImage = (t) => t.length < 300 && IMG_REQ.test(t) && !NOT_IMG.test(t);
-function genImage(prompt, fromChat) {
+let lastGen = 0;
+async function genImage(prompt, fromChat) {
   const shown = prompt;
   if (fromChat) {
     const c = prompt.replace(/^\s*(tolong\s+)?(buat(kan|in)?|bikin(kan|in)?|generate|create|draw|make|lukis(kan)?|gambar(kan)?)\s+(sebuah\s+|satu\s+|dong\s+)?((gambar|foto|ilustrasi|lukisan|poster|image|picture)\s*)?(tentang\s+|dari\s+|of\s+)?/i, '').trim();
     if (c.length > 2) prompt = c;
   }
-  history.push({ role: 'user', text: shown }, { role: 'model', text: `[Gambar sudah dibuat dari deskripsi: ${prompt}]` });
   addUser(shown, [], ['Buat gambar']);
+  // Tanpa Cloudflare, layanan cadangan gratis hanya mengizinkan 1 gambar per 45 detik.
+  const wait = serverImg ? 0 : Math.ceil((45000 - (Date.now() - lastGen)) / 1000);
+  if (wait > 0) return addError(`Pembuat gambar gratis butuh jeda. Coba lagi ${wait} detik lagi.`);
+
   const box = document.createElement('div'); box.className = 'gen'; box.appendChild(dotsEl());
   const row = addAI(box);
-  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 500))}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
-  const fail = () => { clearTimeout(timer); box.textContent = 'Pembuat gambar sedang sibuk atau tidak tersedia. Coba lagi sebentar lagi.'; row.classList.add('error'); };
-  const timer = setTimeout(fail, 90000);
-  const img = new Image(); img.alt = prompt;
-  img.onload = () => {
-    clearTimeout(timer);
-    const a = document.createElement('div'); a.className = 'actions';
-    const open = document.createElement('a'); open.href = url; open.target = '_blank'; open.rel = 'noopener'; open.textContent = 'Buka dan simpan';
-    a.appendChild(open); box.replaceChildren(img, a); scrollDown();
+  const fail = (msg) => { box.textContent = msg; row.classList.add('error'); };
+  const show = (src, label, note) => {
+    history.push({ role: 'user', text: shown }, { role: 'model', text: `[Gambar sudah dibuat dari deskripsi: ${prompt}]` });
+    const img = new Image(); img.alt = prompt; img.src = src;
+    const acts = document.createElement('div'); acts.className = 'actions';
+    const l = document.createElement('a'); l.href = src; l.textContent = label;
+    if (src.startsWith('data:')) l.download = 'gorif-gambar.jpg'; else { l.target = '_blank'; l.rel = 'noopener'; }
+    acts.appendChild(l);
+    if (note) { const s = document.createElement('span'); s.textContent = note; s.style.cssText = 'color:var(--muted);font-size:.8rem;padding:.2rem .5rem'; acts.appendChild(s); }
+    box.replaceChildren(img, acts); scrollDown();
   };
-  img.onerror = fail;
-  img.src = url;
+
+  if (serverImg) {
+    try {
+      const res = await fetch('/api/chat', { method: 'POST', headers: { 'Content-Type': 'application/json', ...authHeaders() }, body: JSON.stringify({ imageGen: true, prompt }) });
+      const d = await res.json();
+      if (!res.ok) return fail(d.error || 'Pembuat gambar sedang bermasalah.');
+      show(d.image, 'Simpan gambar', d.left == null ? '' : `Sisa ${d.left} gambar hari ini`);
+    } catch { fail('Koneksi terputus. Periksa internet lalu coba lagi.'); }
+    return;
+  }
+  lastGen = Date.now();
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 500))}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
+  const timer = setTimeout(() => fail('Pembuat gambar sedang sibuk. Coba lagi sebentar lagi.'), 90000);
+  const probe = new Image();
+  probe.onload = () => { clearTimeout(timer); show(url, 'Buka dan simpan'); };
+  probe.onerror = () => { clearTimeout(timer); fail('Pembuat gambar sedang sibuk atau tidak tersedia. Coba lagi sebentar lagi.'); };
+  probe.src = url;
 }
 
 // ---------- Kirim pesan ----------

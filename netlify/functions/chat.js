@@ -43,6 +43,12 @@ const same = (a, b) => {
 const isOwner = (event) => {
   try { return same(decodeURIComponent((event.headers || {})['x-owner'] || ''), OWNER); } catch { return false; }
 };
+// Pembuat gambar: Cloudflare Workers AI (FLUX.1 schnell). Aktif kalau dua variabel ini terisi.
+const CF_ID = process.env.CLOUDFLARE_ACCOUNT_ID;
+const CF_TOKEN = process.env.CLOUDFLARE_API_TOKEN;
+const IMG_DAILY = Number(process.env.IMAGE_DAILY_LIMIT) || 5;   // gambar per orang per hari
+const IMG_TOTAL = Number(process.env.IMAGE_TOTAL_LIMIT) || 60;  // gambar semua orang per hari
+
 const day = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // hari WIB
 // shortcut: orang dikenali dari IP, IP seluler bisa berganti dan satu WiFi berbagi jatah; upgrade ke login kalau perlu
 const ipOf = (event) => {
@@ -92,6 +98,43 @@ async function callOpenAI(m, key, history, prompt, images, system) {
   return data.choices?.[0]?.message?.content || '';
 }
 
+async function makeImage(prompt, owner, ip, d) {
+  if (!CF_ID || !CF_TOKEN) return json(501, { error: 'Pembuat gambar belum dipasang di server.' });
+  if (!prompt.trim()) return json(400, { error: 'Deskripsi gambar kosong.' });
+  let store, used = 0;
+  if (!owner) {
+    try {
+      store = openStore();
+      used = await count(store, `${d}/img/${ip}`);
+      if (used >= IMG_DAILY) return json(429, { error: `Jatah ${IMG_DAILY} gambar hari ini sudah habis. Coba lagi besok.` });
+      if ((await count(store, `${d}/img/_all`)) >= IMG_TOTAL) return json(429, { error: 'Kuota gambar harian aplikasi sudah penuh. Coba lagi besok.' });
+    } catch (e) {
+      console.error('limit gambar:', e.message);
+      return json(503, { error: 'Pembatas pemakaian sedang bermasalah. Coba lagi nanti.' });
+    }
+  }
+  try {
+    const res = await fetch(`https://api.cloudflare.com/client/v4/accounts/${CF_ID}/ai/run/@cf/black-forest-labs/flux-1-schnell`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${CF_TOKEN}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt, steps: 4 }),
+    });
+    const data = await res.json();
+    const b64 = data.result && data.result.image;
+    if (!res.ok || !b64) throw new Error(JSON.stringify(data.errors || data));
+    if (store) {
+      try {
+        await store.setJSON(`${d}/img/${ip}`, used + 1);
+        await store.setJSON(`${d}/img/_all`, (await count(store, `${d}/img/_all`)) + 1);
+      } catch (e) { console.error('hitung gambar gagal:', e.message); }
+    }
+    return json(200, { image: `data:image/jpeg;base64,${b64}`, left: owner ? null : IMG_DAILY - used - 1 });
+  } catch (e) {
+    console.error('gambar error:', e.message);
+    return json(502, { error: 'Pembuat gambar sedang bermasalah. Coba lagi sebentar lagi.' });
+  }
+}
+
 exports.handler = async (event) => {
   if (blobs) { try { blobs.connectLambda(event); } catch (e) { console.error('Blobs tidak tersambung:', e.message); } }
   const owner = isOwner(event);
@@ -102,7 +145,7 @@ exports.handler = async (event) => {
   if (event.httpMethod === 'GET') {
     let used = null;
     if (!owner) { try { used = await count(openStore(), `${d}/${ip}`); } catch (e) { console.error(e.message); } }
-    return json(200, { models: available().map(({ id, name, vision }) => ({ id, name, vision: !!vision })), used, limit: owner ? null : DAILY });
+    return json(200, { models: available().map(({ id, name, vision }) => ({ id, name, vision: !!vision })), used, limit: owner ? null : DAILY, imageGen: !!(CF_ID && CF_TOKEN) });
   }
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method tidak diizinkan.' });
 
@@ -113,6 +156,8 @@ exports.handler = async (event) => {
   if (OWNER && same(String(body.prompt || '').trim(), OWNER)) {
     return json(200, { unlocked: true, reply: 'Mode owner aktif. Kamu tanpa batas pemakaian di perangkat ini.' });
   }
+
+  if (body.imageGen) return makeImage(String(body.prompt || '').slice(0, 500), owner, ip, d);
 
   const list = available();
   if (!list.length) return json(500, { error: 'Belum ada API key yang dipasang di server.' });
