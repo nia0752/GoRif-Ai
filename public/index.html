@@ -27,13 +27,14 @@ html,body{height:100%}
 body{font-family:'Plus Jakarta Sans',system-ui,sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;height:100dvh;font-size:16px;line-height:1.6}
 button,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer}
+[hidden]{display:none!important}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 
-header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:var(--surface);border-bottom:1px solid var(--line)}
-.brand{display:flex;align-items:center;gap:.55rem;font-weight:700;font-size:1.05rem;margin-right:auto}
+header{display:flex;align-items:center;gap:.5rem;padding:.7rem 1rem;background:var(--surface);border-bottom:1px solid var(--line)}
+.brand{display:flex;align-items:center;gap:.5rem;font-weight:700;font-size:1.05rem;margin-right:auto;white-space:nowrap}
 .logo{height:34px;width:auto}
-#model{max-width:48vw;background:var(--sunken);border:1px solid var(--line);border-radius:999px;padding:.35rem .8rem;font-size:.85rem;font-weight:500}
-.ghost{background:none;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
+#model{max-width:40vw;min-width:0;text-overflow:ellipsis;background:var(--sunken);border:1px solid var(--line);border-radius:999px;padding:.35rem .8rem;font-size:.85rem;font-weight:500}
+.ghost{white-space:nowrap;background:none;border:1px solid var(--line);color:var(--muted);border-radius:999px;padding:.35rem .8rem;font-size:.85rem}
 .ghost:hover{color:var(--text)}
 
 #chat{flex:1;overflow-y:auto;scroll-behavior:smooth}
@@ -49,14 +50,18 @@ header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:
 .row{display:flex;gap:.75rem;animation:rise .22s ease-out both}
 .row.user{justify-content:flex-end}
 .bubble{max-width:85%;background:var(--accent);color:var(--accent-ink);padding:.65rem 1rem;border-radius:18px 18px 4px 18px;white-space:pre-wrap;word-break:break-word}
-.bubble img{display:block;max-width:100%;max-height:240px;border-radius:10px;margin-bottom:.5rem}
+.thumbs{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.5rem}
+.thumbs img{height:84px;max-width:100%;border-radius:10px;display:block}
+.files{display:flex;flex-wrap:wrap;gap:.35rem;margin-bottom:.5rem}
+.files span{background:#ffffff2e;border-radius:999px;padding:.1rem .65rem;font-size:.82rem;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .avatar{flex:none;width:28px;height:28px;border-radius:9px;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;margin-top:2px}
 .avatar img{height:18px;width:auto}
 .body{min-width:0;flex:1}
 .error .body{color:var(--danger)}
 .actions{display:flex;gap:.25rem;margin-top:.35rem}
-.actions button{background:none;border:none;color:var(--muted);font-size:.8rem;padding:.2rem .5rem;border-radius:6px}
-.actions button:hover{background:var(--sunken);color:var(--text)}
+.actions button,.actions a{background:none;border:none;color:var(--muted);font-size:.8rem;padding:.2rem .5rem;border-radius:6px;text-decoration:none}
+.actions button:hover,.actions a:hover{background:var(--sunken);color:var(--text)}
+.gen img{display:block;max-width:min(100%,420px);border-radius:14px;background:var(--sunken)}
 
 .dots{display:flex;gap:5px;padding:.7rem 0}
 .dots i{width:7px;height:7px;border-radius:50%;background:var(--muted);animation:bounce 1s infinite ease-in-out}
@@ -81,11 +86,14 @@ header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:
 .md th{background:var(--sunken)}
 
 /* Composer */
-#preview{display:none;max-width:760px;width:100%;margin:0 auto;padding:.5rem 1rem 0;align-items:center;gap:.5rem}
-#preview .thumb{position:relative}
-#preview img{height:56px;border-radius:10px;display:block}
-#rm{position:absolute;top:-6px;right:-6px;width:20px;height:20px;border-radius:50%;border:none;background:var(--text);color:var(--bg);font-size:.8rem;line-height:1}
-.composer{max-width:760px;width:100%;margin:0 auto;padding:.6rem 1rem calc(.8rem + env(safe-area-inset-bottom))}
+#tray{max-width:760px;width:100%;margin:0 auto;padding:.5rem 1rem 0;display:flex;flex-wrap:wrap;gap:.4rem}
+.tchip{display:flex;align-items:center;gap:.4rem;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:.2rem .3rem .2rem .3rem;font-size:.82rem;max-width:100%}
+.tchip img{height:24px;width:24px;object-fit:cover;border-radius:50%}
+.tchip span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:160px}
+.tchip.busy span::after{content:' ...';color:var(--muted)}
+.tchip button{border:none;background:var(--sunken);color:var(--text);width:20px;height:20px;border-radius:50%;line-height:1;font-size:.8rem}
+.tchip.mode{border-color:var(--accent);color:var(--accent);padding-left:.7rem}
+.composer{max-width:760px;width:100%;margin:0 auto;padding:.6rem 1rem calc(.8rem + env(safe-area-inset-bottom));position:relative}
 .box{display:flex;align-items:flex-end;gap:.35rem;background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:.4rem .4rem .4rem .5rem;transition:border-color .15s}
 .box:focus-within{border-color:var(--accent)}
 .ic{flex:none;width:38px;height:38px;border-radius:50%;border:none;background:none;color:var(--muted);display:grid;place-items:center}
@@ -97,10 +105,26 @@ header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:
 #send:hover:not(:disabled){background:var(--accent);filter:brightness(1.08);color:var(--accent-ink)}
 .rec{background:var(--danger)!important;color:#fff!important;animation:pulse 1.1s infinite}
 .hint{text-align:center;color:var(--muted);font-size:.74rem;margin-top:.45rem}
+#menu{position:absolute;left:1rem;bottom:calc(100% - .4rem);background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:.35rem;box-shadow:0 10px 30px #0003;display:flex;flex-direction:column;min-width:220px;z-index:4}
+#menu button{background:none;border:none;text-align:left;padding:.6rem .8rem;border-radius:10px;display:flex;flex-direction:column;line-height:1.3}
+#menu button:hover{background:var(--sunken)}
+#menu small{color:var(--muted);font-size:.76rem}
+
+/* Mode ngobrol */
+#talkUI{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surface);border-top:1px solid var(--line);box-shadow:0 -10px 30px #0003;padding:1.2rem 1rem calc(1.2rem + env(safe-area-inset-bottom));text-align:center}
+.orb{width:72px;height:72px;border-radius:50%;background:var(--accent);margin:0 auto .8rem}
+#talkUI[data-state=listen] .orb{animation:pulse 1.2s infinite}
+#talkUI[data-state=speak] .orb{animation:wave .7s infinite alternate}
+#talkUI[data-state=think] .orb{animation:blink 1s infinite}
+#talkStatus{font-weight:600}
+#talkText{color:var(--muted);font-size:.9rem;min-height:1.4em;margin:.2rem 0 .8rem}
+#talkEnd{background:var(--danger);color:#fff;border:none;border-radius:999px;padding:.5rem 1.4rem;font-weight:600}
 
 @keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 @keyframes bounce{0%,80%,100%{transform:translateY(0);opacity:.5}40%{transform:translateY(-5px);opacity:1}}
 @keyframes pulse{50%{transform:scale(1.1)}}
+@keyframes wave{from{transform:scale(.9)}to{transform:scale(1.15)}}
+@keyframes blink{50%{opacity:.4}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;scroll-behavior:auto!important;transition:none!important}}
 </style>
 </head>
@@ -114,7 +138,7 @@ header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:
 <main id="chat"><div class="wrap" id="list">
   <section id="empty">
     <h1>Mau tanya apa hari ini?</h1>
-    <p>Ketik, kirim gambar, atau bicara langsung.</p>
+    <p>Ketik, kirim gambar, video, atau dokumen. Bisa juga ngobrol pakai suara.</p>
     <div class="chips">
       <button class="chip" type="button">Jelaskan cara kerja blockchain dengan sederhana</button>
       <button class="chip" type="button">Buatkan kode HTML untuk tombol animasi</button>
@@ -123,42 +147,50 @@ header{display:flex;align-items:center;gap:.75rem;padding:.7rem 1rem;background:
   </section>
 </div></main>
 
-<div id="preview"><div class="thumb"><img id="pimg" alt="Gambar terlampir"><button id="rm" type="button" aria-label="Hapus gambar">×</button></div></div>
+<div id="tray" hidden></div>
 
 <form class="composer" id="form">
+  <div id="menu" hidden>
+    <button type="button" data-act="file">Lampirkan file<small>Gambar, video, PDF, Word, Excel, PowerPoint, ZIP, teks, kode</small></button>
+    <button type="button" data-act="gen">Buat gambar<small>Tulis deskripsi, AI menggambarkannya</small></button>
+    <button type="button" data-act="talk">Ngobrol suara<small>Bicara langsung dengan AI</small></button>
+  </div>
   <div class="box">
-    <input type="file" id="file" accept="image/*" hidden>
-    <button type="button" class="ic" id="attach" aria-label="Lampirkan gambar"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="1.6"/><path d="m21 15-5-5L5 21"/></svg></button>
-    <button type="button" class="ic" id="mic" aria-label="Bicara"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+    <input type="file" id="file" multiple hidden>
+    <button type="button" class="ic" id="plus" aria-label="Tambah lampiran atau fitur" aria-expanded="false"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></button>
     <textarea id="prompt" rows="1" placeholder="Tanya GoRif AI..." aria-label="Pesan"></textarea>
+    <button type="button" class="ic" id="mic" aria-label="Ketik dengan suara"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
     <button class="ic" id="send" aria-label="Kirim"><svg viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
   </div>
   <p class="hint" id="quota">AI bisa salah. Periksa kembali info penting.</p>
 </form>
 
+<div id="talkUI" data-state="listen" hidden>
+  <div class="orb"></div>
+  <p id="talkStatus">Mendengarkan...</p>
+  <p id="talkText"></p>
+  <button type="button" id="talkEnd">Selesai</button>
+</div>
+
 <script>
 const $ = (id) => document.getElementById(id);
 const list = $('list'), chatEl = $('chat'), promptEl = $('prompt'), sendBtn = $('send'), modelEl = $('model');
-let image = null;   // {mime, data, url}
-let history = [];   // teks saja
+let history = [];     // teks saja (isi dokumen ikut, gambar tidak)
 let models = [];
+let pending = [];     // lampiran: {name, kind, status, images, text, thumb, dur}
+let genMode = false;
+let sending = false;
 
-// ---------- Model ----------
 const store = {
   get: (k) => { try { return localStorage.getItem(k); } catch { return null; } },
   set: (k, v) => { try { localStorage.setItem(k, v); } catch {} },
 };
 const currentModel = () => models.find((m) => m.id === modelEl.value);
 
-function syncVision() {
-  const ok = !!(currentModel() && currentModel().vision);
-  $('attach').disabled = !ok;
-  $('attach').title = ok ? 'Lampirkan gambar' : 'Model ini belum bisa membaca gambar';
-  if (!ok && image) $('rm').click();
-}
-
+// ---------- Model & kuota ----------
 let ownerKey = store.get('gorif-owner') || '';
 const authHeaders = () => (ownerKey ? { 'x-owner': encodeURIComponent(ownerKey) } : {});
+
 fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) => {
   models = d.models || [];
   if ('limit' in d) setQuota(d.used, d.limit);
@@ -169,7 +201,6 @@ fetch('/api/chat', { headers: authHeaders() }).then((r) => r.json()).then((d) =>
   modelEl.innerHTML = models.map((m) => `<option value="${m.id}">${m.name}</option>`).join('');
   const saved = store.get('gorif-model');
   if (models.some((m) => m.id === saved)) modelEl.value = saved;
-  syncVision();
 }).catch(() => { modelEl.innerHTML = '<option>Offline</option>'; });
 
 const BASE_HINT = 'AI bisa salah. Periksa kembali info penting.';
@@ -177,11 +208,9 @@ function setQuota(used, limit) {
   $('quota').textContent = limit === null ? BASE_HINT + ' Mode owner: tanpa batas.'
     : used == null ? BASE_HINT : `${BASE_HINT} Sisa ${Math.max(0, limit - used)} dari ${limit} pesan hari ini.`;
 }
-
-modelEl.onchange = () => { store.set('gorif-model', modelEl.value); syncVision(); };
+modelEl.onchange = () => store.set('gorif-model', modelEl.value);
 
 // ---------- Tampilan pesan ----------
-
 function renderMarkdown(el, text) {
   if (!(window.marked && window.DOMPurify)) { el.textContent = text; el.style.whiteSpace = 'pre-wrap'; return; }
   el.innerHTML = DOMPurify.sanitize(marked.parse(text, { breaks: true }));
@@ -195,15 +224,25 @@ function renderMarkdown(el, text) {
   });
 }
 
-function scrollDown() { chatEl.scrollTop = chatEl.scrollHeight; }
-function hideEmpty() { const e = $('empty'); if (e) e.remove(); }
+const scrollDown = () => { chatEl.scrollTop = chatEl.scrollHeight; };
+const hideEmpty = () => { const e = $('empty'); if (e) e.remove(); };
+const plain = (t) => t.replace(/```[\s\S]*?```/g, ' kode ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/[*_#>`~|]/g, '');
 
-function addUser(text, imgUrl) {
+function addUser(text, thumbs = [], files = []) {
   hideEmpty();
   const row = document.createElement('div'); row.className = 'row user';
   const b = document.createElement('div'); b.className = 'bubble';
-  if (imgUrl) { const i = document.createElement('img'); i.src = imgUrl; i.alt = ''; b.appendChild(i); }
-  b.appendChild(document.createTextNode(text));
+  if (thumbs.length) {
+    const t = document.createElement('div'); t.className = 'thumbs';
+    thumbs.slice(0, 4).forEach((u) => { const i = document.createElement('img'); i.src = u; i.alt = ''; t.appendChild(i); });
+    b.appendChild(t);
+  }
+  if (files.length) {
+    const f = document.createElement('div'); f.className = 'files';
+    files.forEach((n) => { const s = document.createElement('span'); s.textContent = n; f.appendChild(s); });
+    b.appendChild(f);
+  }
+  if (text) b.appendChild(document.createTextNode(text));
   row.appendChild(b); list.appendChild(row); scrollDown();
 }
 
@@ -223,33 +262,253 @@ function addReply(text) {
   const copy = document.createElement('button'); copy.type = 'button'; copy.textContent = 'Salin';
   copy.onclick = () => navigator.clipboard.writeText(text).then(() => { copy.textContent = 'Tersalin'; setTimeout(() => (copy.textContent = 'Salin'), 1500); });
   const speak = document.createElement('button'); speak.type = 'button'; speak.textContent = 'Dengarkan';
-  speak.onclick = () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(md.textContent); u.lang = 'id-ID'; speechSynthesis.speak(u); };
+  speak.onclick = () => { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(plain(text)); u.lang = 'id-ID'; speechSynthesis.speak(u); };
   acts.append(copy, speak);
   row.querySelector('.body').appendChild(acts);
 }
 
 function addError(msg) { const d = document.createElement('div'); d.textContent = msg; hideEmpty(); return addAI(d, 'error'); }
+const dotsEl = () => { const d = document.createElement('div'); d.className = 'dots'; d.innerHTML = '<i></i><i></i><i></i>'; return d; };
 
-// ---------- Gambar (diperkecil agar muat batas 6MB Netlify) ----------
-$('attach').onclick = () => $('file').click();
-$('file').onchange = (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  const img = new Image();
-  img.onload = () => {
-    const s = Math.min(1, 1280 / Math.max(img.width, img.height));
-    const c = document.createElement('canvas');
-    c.width = img.width * s; c.height = img.height * s;
-    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-    const url = c.toDataURL('image/jpeg', 0.85);
-    image = { mime: 'image/jpeg', data: url.split(',')[1], url };
-    $('pimg').src = url; $('preview').style.display = 'flex';
-  };
-  img.onerror = () => addError('File itu bukan gambar yang valid.');
-  img.src = URL.createObjectURL(f);
+// ---------- Membaca file ----------
+const loaded = {};
+const loadScript = (src) => loaded[src] || (loaded[src] = new Promise((ok, no) => {
+  const s = document.createElement('script'); s.src = src; s.onload = ok;
+  s.onerror = () => { delete loaded[src]; no(new Error('Gagal memuat pembaca file. Periksa internet lalu coba lagi.')); };
+  document.head.appendChild(s);
+}));
+const CDN = 'https://cdn.jsdelivr.net/npm/';
+const LIB = {
+  zip: CDN + 'jszip@3.10.1/dist/jszip.min.js',
+  pdf: CDN + 'pdfjs-dist@3.11.174/build/pdf.min.js',
+  pdfWorker: CDN + 'pdfjs-dist@3.11.174/build/pdf.worker.min.js',
+  docx: CDN + 'mammoth@1.8.0/mammoth.browser.min.js',
+  xlsx: CDN + 'xlsx@0.18.5/dist/xlsx.full.min.js',
 };
-$('rm').onclick = () => { image = null; $('file').value = ''; $('preview').style.display = 'none'; };
+const MAX_FILE = 30000;   // karakter per file (batas kirim ke AI)
+const clip = (s, n = MAX_FILE) => (s.length > n ? s.slice(0, n) + `\n...[dipotong, ${s.length - n} karakter lagi tidak dikirim]` : s);
+const looksText = (u8) => { const n = Math.min(u8.length, 4096); for (let i = 0; i < n; i++) if (u8[i] === 0) return false; return true; };
+const xmlText = (x) => x.replace(/<\/(a:p|text:p|text:h|w:p|p|div|h\d)>/g, '\n').replace(/<[^>]+>/g, ' ')
+  .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/[ \t]+/g, ' ').replace(/\n\s*\n+/g, '\n').trim();
 
-// ---------- Suara ----------
+async function pdfText(buf) {
+  await loadScript(LIB.pdf);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfWorker;
+  const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
+  let out = '';
+  for (let i = 1; i <= Math.min(pdf.numPages, 100) && out.length < 45000; i++) {
+    const t = await (await pdf.getPage(i)).getTextContent();
+    out += `--- Halaman ${i} ---\n` + t.items.map((x) => x.str).join(' ') + '\n';
+  }
+  if (!out.replace(/--- Halaman \d+ ---|\s/g, '')) throw new Error('PDF ini berisi gambar hasil scan, jadi tidak ada teks yang bisa dibaca.');
+  return out;
+}
+
+async function officeZipText(buf, ext) {
+  await loadScript(LIB.zip);
+  const z = await JSZip.loadAsync(buf);
+  const pick = ext === 'pptx' ? /^ppt\/slides\/slide\d+\.xml$/ : ext === 'epub' ? /\.x?html?$/i : /^content\.xml$/;
+  const names = Object.keys(z.files).filter((n) => pick.test(n)).sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+  let out = '';
+  for (const n of names) out += (ext === 'pptx' ? `--- Slide ${names.indexOf(n) + 1} ---\n` : '') + xmlText(await z.files[n].async('string')) + '\n';
+  return out;
+}
+
+async function zipText(buf, depth) {
+  await loadScript(LIB.zip);
+  const z = await JSZip.loadAsync(buf);
+  const files = Object.values(z.files).filter((f) => !f.dir && !f.name.startsWith('__MACOSX'));
+  let out = `Isi arsip (${files.length} file):\n` + files.slice(0, 200).map((f) => '- ' + f.name).join('\n') + '\n';
+  let read = 0;
+  for (const f of files) {
+    if (read >= 12 || out.length > 60000) { out += '\n(File lainnya tidak dibaca: batas tercapai.)\n'; break; }
+    const b = await f.async('arraybuffer');
+    if (b.byteLength > 5e6) { out += `\n[${f.name}: dilewati, lebih dari 5 MB]\n`; continue; }
+    let t = null;
+    try { t = await extract(f.name, b, depth + 1); } catch { /* dilewati */ }
+    if (!t || !t.trim()) { out += `\n[${f.name}: dilewati, bukan teks atau tidak bisa dibaca]\n`; continue; }
+    read++; out += `\n=== ${f.name} ===\n${clip(t, 8000)}\n`;
+  }
+  return out;
+}
+
+// Mengembalikan teks, atau null kalau formatnya tidak dikenali (biner).
+async function extract(name, buf, depth = 0) {
+  const ext = (name.split('.').pop() || '').toLowerCase();
+  if (ext === 'pdf') return pdfText(buf);
+  if (ext === 'docx') { await loadScript(LIB.docx); return (await mammoth.extractRawText({ arrayBuffer: buf })).value; }
+  if (['xlsx', 'xls', 'xlsm', 'xlsb', 'ods'].includes(ext)) {
+    await loadScript(LIB.xlsx);
+    const wb = XLSX.read(buf, { type: 'array' });
+    return wb.SheetNames.map((n) => `--- Sheet: ${n} ---\n` + XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n');
+  }
+  if (['pptx', 'odt', 'odp', 'epub'].includes(ext)) return officeZipText(buf, ext);
+  if (ext === 'zip' || ext === 'jar') return depth >= 2 ? null : zipText(buf, depth);
+  const u8 = new Uint8Array(buf);
+  return looksText(u8) ? new TextDecoder('utf-8').decode(u8) : null;
+}
+
+// ---------- Gambar dan video ----------
+const imageCount = () => pending.reduce((n, p) => n + p.images.length, 0);
+const needVision = () => !(currentModel() && currentModel().vision);
+
+function loadImage(src) {
+  return new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('Gambar tidak bisa dibuka. Format ini mungkin belum didukung browser.')); i.src = src; });
+}
+function shrink(el, w, h, max, q) {
+  const s = Math.min(1, max / Math.max(w, h));
+  const c = document.createElement('canvas'); c.width = Math.round(w * s); c.height = Math.round(h * s);
+  c.getContext('2d').drawImage(el, 0, 0, c.width, c.height);
+  const url = c.toDataURL('image/jpeg', q);
+  return { mime: 'image/jpeg', data: url.split(',')[1], url };
+}
+async function readImage(file) {
+  const u = URL.createObjectURL(file);
+  try { const i = await loadImage(u); return shrink(i, i.width, i.height, 1024, 0.82); } finally { URL.revokeObjectURL(u); }
+}
+// Video dibaca per frame: n gambar dengan jarak sama dari awal sampai akhir.
+async function readVideo(file, n) {
+  const u = URL.createObjectURL(file);
+  try {
+    const v = document.createElement('video');
+    v.muted = true; v.playsInline = true; v.preload = 'auto'; v.src = u;
+    await new Promise((ok, no) => { v.onloadeddata = ok; v.onerror = () => no(new Error('Video ini tidak bisa dibuka di browser. Coba format MP4.')); });
+    const dur = v.duration;
+    if (!isFinite(dur) || dur <= 0) throw new Error('Durasi video tidak terbaca.');
+    const frames = [];
+    for (let i = 0; i < n; i++) {
+      v.currentTime = Math.min(dur - 0.05, (dur * (i + 0.5)) / n);
+      await new Promise((ok) => { v.onseeked = ok; });
+      frames.push(shrink(v, v.videoWidth, v.videoHeight, 768, 0.7));
+    }
+    return { frames, dur };
+  } finally { URL.revokeObjectURL(u); }
+}
+
+async function addFiles(files) {
+  for (const file of files) {
+    const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : 'doc';
+    if ((kind === 'image' || kind === 'video') && needVision()) {
+      addError(`${currentModel() ? currentModel().name : 'Model ini'} belum bisa membaca gambar atau video. Pilih model lain di pojok atas.`);
+      continue;
+    }
+    const left = 10 - imageCount();
+    if (kind !== 'doc' && left < 1) { addError('Maksimal 10 gambar atau frame sekali kirim.'); continue; }
+    const item = { name: file.name, kind, status: 'busy', images: [], text: '', thumb: '', dur: 0 };
+    pending.push(item); renderTray();
+    try {
+      if (kind === 'image') { const im = await readImage(file); item.images = [im]; item.thumb = im.url; }
+      else if (kind === 'video') {
+        const { frames, dur } = await readVideo(file, Math.max(2, Math.min(8, left)));
+        item.images = frames; item.thumb = frames[0].url; item.dur = dur;
+      } else {
+        const t = await extract(file.name, await file.arrayBuffer());
+        if (t == null) throw new Error(`Format file "${file.name.split('.').pop()}" belum bisa dibaca. Simpan dulu sebagai PDF, DOCX, atau TXT.`);
+        if (!t.trim()) throw new Error('File ini kosong atau tidak ada teks yang bisa dibaca.');
+        item.text = clip(t);
+      }
+      item.status = 'ok';
+    } catch (e) {
+      pending = pending.filter((p) => p !== item);
+      addError(`${file.name}: ${e.message}`);
+    }
+    renderTray();
+  }
+}
+
+function chip(label, { thumb, busy, mode, onRemove }) {
+  const c = document.createElement('div'); c.className = 'tchip' + (busy ? ' busy' : '') + (mode ? ' mode' : '');
+  if (thumb) { const i = document.createElement('img'); i.src = thumb; i.alt = ''; c.appendChild(i); }
+  const s = document.createElement('span'); s.textContent = label; c.appendChild(s);
+  const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Hapus ' + label); x.onclick = onRemove; c.appendChild(x);
+  return c;
+}
+function renderTray() {
+  const t = $('tray'); t.replaceChildren();
+  if (genMode) t.append(chip('Mode buat gambar', { mode: true, onRemove: () => setGen(false) }));
+  pending.forEach((p) => t.append(chip(p.name, { thumb: p.thumb, busy: p.status === 'busy', onRemove: () => { pending = pending.filter((x) => x !== p); renderTray(); } })));
+  t.hidden = !t.children.length;
+  sendBtn.disabled = sending || pending.some((p) => p.status === 'busy');
+}
+
+// ---------- Menu + ----------
+const menu = $('menu');
+const closeMenu = () => { menu.hidden = true; $('plus').setAttribute('aria-expanded', 'false'); };
+$('plus').onclick = (e) => { e.stopPropagation(); menu.hidden = !menu.hidden; $('plus').setAttribute('aria-expanded', String(!menu.hidden)); };
+document.addEventListener('click', (e) => { if (!menu.contains(e.target)) closeMenu(); });
+menu.querySelectorAll('button').forEach((b) => (b.onclick = () => {
+  closeMenu();
+  if (b.dataset.act === 'file') $('file').click();
+  if (b.dataset.act === 'gen') setGen(true);
+  if (b.dataset.act === 'talk') startTalk();
+}));
+$('file').onchange = (e) => { const fs = [...e.target.files]; e.target.value = ''; addFiles(fs); };
+
+// ---------- Buat gambar (Pollinations, tanpa API key) ----------
+function setGen(on) {
+  genMode = on;
+  promptEl.placeholder = on ? 'Deskripsikan gambar yang mau dibuat...' : 'Tanya GoRif AI...';
+  renderTray(); if (on) promptEl.focus();
+}
+function genImage(prompt) {
+  addUser(prompt, [], ['Buat gambar']);
+  const box = document.createElement('div'); box.className = 'gen'; box.appendChild(dotsEl());
+  const row = addAI(box);
+  const url = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt.slice(0, 500))}?width=1024&height=1024&nologo=true&seed=${Math.floor(Math.random() * 1e6)}`;
+  const fail = () => { clearTimeout(timer); box.textContent = 'Pembuat gambar sedang sibuk atau tidak tersedia. Coba lagi sebentar lagi.'; row.classList.add('error'); };
+  const timer = setTimeout(fail, 90000);
+  const img = new Image(); img.alt = prompt;
+  img.onload = () => {
+    clearTimeout(timer);
+    const a = document.createElement('div'); a.className = 'actions';
+    const open = document.createElement('a'); open.href = url; open.target = '_blank'; open.rel = 'noopener'; open.textContent = 'Buka dan simpan';
+    a.appendChild(open); box.replaceChildren(img, a); scrollDown();
+  };
+  img.onerror = fail;
+  img.src = url;
+}
+
+// ---------- Kirim pesan ----------
+async function ask(text, { voice = false, accepted } = {}) {
+  const items = pending.filter((p) => p.status === 'ok');
+  const images = items.flatMap((p) => p.images);
+  if (!text && !items.length) return null;
+  if (images.length && needVision()) { addError('Model ini belum bisa membaca gambar atau video. Pilih model lain di pojok atas.'); return null; }
+
+  let ctx = '';
+  for (const p of items) {
+    if (p.kind === 'video') ctx += `[Video "${p.name}": ${p.images.length} frame berurutan dari awal sampai akhir, durasi ${Math.round(p.dur)} detik. Suaranya tidak ikut terbaca.]\n`;
+    if (p.text) ctx += `[Isi file "${p.name}"]\n${p.text}\n[Akhir file]\n\n`;
+  }
+  const ask_ = text || (items.some((p) => p.text) ? 'Rangkum isi file ini.' : images.length ? 'Jelaskan isi lampiran ini.' : '');
+  const prompt = (ctx + ask_).trim();
+  if (prompt.length + images.reduce((n, i) => n + i.data.length, 0) > 4.8e6) { addError('Lampiran terlalu besar. Kurangi jumlah atau ukuran file.'); return null; }
+
+  if (accepted) accepted();
+  addUser(text, images.length ? items.filter((p) => p.thumb).map((p) => p.thumb) : [], items.map((p) => p.name));
+  pending = []; renderTray();
+  sending = true; sendBtn.disabled = true;
+  const wait = addAI(dotsEl());
+  try {
+    const res = await fetch('/api/chat', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...authHeaders() },
+      body: JSON.stringify({ model: modelEl.value, history, prompt, voice, images: images.map(({ mime, data }) => ({ mime, data })) }),
+    });
+    const data = await res.json();
+    wait.remove();
+    if ('limit' in data) setQuota(data.used, data.limit);
+    if (!res.ok) { addError(data.error || 'Terjadi kesalahan.'); return null; }
+    if (data.unlocked) { ownerKey = text; store.set('gorif-owner', text); setQuota(null, null); addReply(data.reply); return null; }
+    addReply(data.reply);
+    history.push({ role: 'user', text: prompt || '(lampiran)' }, { role: 'model', text: data.reply });
+    return data.reply;
+  } catch {
+    wait.remove(); addError('Koneksi terputus. Periksa internet lalu coba lagi.'); return null;
+  } finally { sending = false; renderTray(); }
+}
+
+// ---------- Suara: dikte ----------
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 if (SR) {
   const r = new SR(); r.lang = 'id-ID';
@@ -258,6 +517,42 @@ if (SR) {
   r.onerror = (e) => { if (e.error === 'not-allowed') addError('Izin mikrofon ditolak. Aktifkan di pengaturan browser.'); };
   r.onend = () => $('mic').classList.remove('rec');
 } else $('mic').style.display = 'none';
+
+// ---------- Suara: mode ngobrol ----------
+let talking = false, recog = null, silent = 0;
+const setTalk = (state, status, heard = '') => { $('talkUI').dataset.state = state; $('talkStatus').textContent = status; $('talkText').textContent = heard; };
+function startTalk() {
+  if (!SR) return addError('Browser ini belum mendukung mode suara. Pakai Chrome atau Edge.');
+  talking = true; silent = 0; $('talkUI').hidden = false; listen();
+}
+function stopTalk(why) {
+  talking = false; $('talkUI').hidden = true;
+  try { recog && recog.abort(); } catch {}
+  speechSynthesis.cancel();
+  if (why) addError(why);
+}
+function listen() {
+  if (!talking) return;
+  setTalk('listen', 'Mendengarkan... silakan bicara');
+  let said = '';
+  recog = new SR(); recog.lang = 'id-ID'; recog.interimResults = true; recog.continuous = false;
+  recog.onresult = (e) => { said = [...e.results].map((r) => r[0].transcript).join(' '); $('talkText').textContent = said; };
+  recog.onerror = (e) => { if (e.error === 'not-allowed' || e.error === 'service-not-allowed') stopTalk('Izin mikrofon ditolak. Aktifkan di pengaturan browser.'); };
+  recog.onend = async () => {
+    if (!talking) return;
+    if (!said.trim()) { if (++silent >= 4) return stopTalk('Mode ngobrol dihentikan karena tidak ada suara.'); return setTimeout(listen, 300); }
+    silent = 0; setTalk('think', 'Berpikir...', said);
+    const reply = await ask(said.trim(), { voice: true });
+    if (!talking) return;
+    if (!reply) { setTalk('think', 'Ada kendala. Coba bicara lagi.'); return setTimeout(listen, 1500); }
+    setTalk('speak', 'Berbicara... (tekan Selesai untuk berhenti)', plain(reply));
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(plain(reply)); u.lang = 'id-ID'; u.onend = u.onerror = () => listen();
+    speechSynthesis.speak(u);
+  };
+  try { recog.start(); } catch {}
+}
+$('talkEnd').onclick = () => stopTalk();
 
 // ---------- Input ----------
 function grow() { promptEl.style.height = 'auto'; promptEl.style.height = promptEl.scrollHeight + 'px'; }
@@ -270,29 +565,9 @@ document.querySelectorAll('.chip').forEach((c) => (c.onclick = () => { promptEl.
 $('form').onsubmit = async (e) => {
   e.preventDefault();
   const text = promptEl.value.trim();
-  if ((!text && !image) || sendBtn.disabled) return;
-  const img = image;
-  addUser(text || '(gambar)', img && img.url);
-  promptEl.value = ''; grow(); $('rm').click(); sendBtn.disabled = true;
-
-  const dots = document.createElement('div'); dots.className = 'dots'; dots.innerHTML = '<i></i><i></i><i></i>';
-  const wait = addAI(dots);
-  try {
-    const res = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...authHeaders() },
-      body: JSON.stringify({ model: modelEl.value, history, prompt: text, image: img && { mime: img.mime, data: img.data } }),
-    });
-    const data = await res.json();
-    wait.remove();
-    if ('limit' in data) setQuota(data.used, data.limit);
-    if (!res.ok) return addError(data.error || 'Terjadi kesalahan.');
-    if (data.unlocked) { ownerKey = text; store.set('gorif-owner', text); setQuota(null, null); return addReply(data.reply); }
-    addReply(data.reply);
-    history.push({ role: 'user', text: text || '(gambar)' }, { role: 'model', text: data.reply });
-  } catch {
-    wait.remove(); addError('Koneksi terputus. Periksa internet lalu coba lagi.');
-  } finally { sendBtn.disabled = false; }
+  if (sending || pending.some((p) => p.status === 'busy')) return;
+  if (genMode) { if (!text) return; promptEl.value = ''; grow(); setGen(false); return genImage(text); }
+  await ask(text, { accepted: () => { promptEl.value = ''; grow(); } });
 };
 
 $('clearBtn').onclick = () => { location.reload(); };

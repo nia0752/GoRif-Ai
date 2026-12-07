@@ -4,7 +4,7 @@
 //   provider 'gemini'  -> API Google Gemini
 //   provider 'openai'  -> API format OpenAI (Groq, OpenRouter, dll.), isi `url`
 //   key                -> nama Environment Variable yang menyimpan API key-nya
-//   vision: true       -> model boleh menerima gambar
+//   vision: true       -> model boleh menerima gambar dan frame video
 // Model hanya muncul di aplikasi kalau key-nya sudah diisi.
 const MODELS = [
   { id: 'gemini', name: 'Gemini Flash Lite', provider: 'gemini', model: 'gemini-3.5-flash-lite', key: 'GEMINI_API_KEY', vision: true },
@@ -14,6 +14,7 @@ const MODELS = [
 ];
 
 const SYSTEM = 'Kamu adalah GoRif AI, asisten cerdas, ramah, dan langsung pada intinya. Jawab dalam bahasa pengguna. Gunakan Markdown seperlunya.';
+const SYSTEM_VOICE = SYSTEM + ' Ini percakapan suara: jawab singkat dan natural (1-3 kalimat), tanpa Markdown, tanpa daftar, tanpa emoji.';
 
 const json = (statusCode, obj) => ({
   statusCode,
@@ -24,7 +25,10 @@ const json = (statusCode, obj) => ({
 const available = () => MODELS.filter((m) => process.env[m.key]);
 
 const crypto = require('crypto');
-const { connectLambda, getStore } = require('@netlify/blobs');
+// Paket ini dimuat dengan aman: kalau gagal, fungsi tetap hidup (mode owner tetap jalan).
+let blobs = null;
+try { blobs = require('@netlify/blobs'); } catch (e) { console.error('Paket @netlify/blobs tidak termuat:', e.message); }
+const openStore = () => blobs.getStore('usage');
 
 // Pembatas pemakaian. Atur lewat Environment variables (ada nilai bawaan).
 const OWNER = process.env.OWNER_PHRASE || '';          // frasa unlock owner
@@ -37,22 +41,25 @@ const same = (a, b) => {
   return x.length === y.length && crypto.timingSafeEqual(x, y);
 };
 const isOwner = (event) => {
-  try { return same(decodeURIComponent(event.headers['x-owner'] || ''), OWNER); } catch { return false; }
+  try { return same(decodeURIComponent((event.headers || {})['x-owner'] || ''), OWNER); } catch { return false; }
 };
 const day = () => new Date(Date.now() + 7 * 3600e3).toISOString().slice(0, 10); // hari WIB
 // shortcut: orang dikenali dari IP, IP seluler bisa berganti dan satu WiFi berbagi jatah; upgrade ke login kalau perlu
-const ipOf = (event) => String(event.headers['x-nf-client-connection-ip'] || event.headers['x-forwarded-for'] || 'unknown').split(',')[0].trim().replace(/[^\w.:-]/g, '_');
+const ipOf = (event) => {
+  const h = event.headers || {};
+  return String(h['x-nf-client-connection-ip'] || h['x-forwarded-for'] || 'unknown').split(',')[0].trim().replace(/[^\w.:-]/g, '_');
+};
 const count = async (store, key) => (await store.get(key, { type: 'json' })) || 0;
 
-async function callGemini(m, key, history, prompt, image) {
+async function callGemini(m, key, history, prompt, images, system) {
   const parts = [];
   if (prompt) parts.push({ text: prompt });
-  if (image) parts.push({ inline_data: { mime_type: image.mime, data: image.data } });
+  for (const im of images) parts.push({ inline_data: { mime_type: im.mime, data: im.data } });
   const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m.model}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
-      system_instruction: { parts: [{ text: SYSTEM }] },
+      system_instruction: { parts: [{ text: system }] },
       contents: [
         ...history.map((h) => ({ role: h.role, parts: [{ text: h.text }] })),
         { role: 'user', parts },
@@ -64,9 +71,9 @@ async function callGemini(m, key, history, prompt, image) {
   return (data.candidates?.[0]?.content?.parts || []).map((p) => p.text || '').join('');
 }
 
-async function callOpenAI(m, key, history, prompt, image) {
-  const content = image
-    ? [{ type: 'text', text: prompt }, { type: 'image_url', image_url: { url: `data:${image.mime};base64,${image.data}` } }]
+async function callOpenAI(m, key, history, prompt, images, system) {
+  const content = images.length
+    ? [{ type: 'text', text: prompt }, ...images.map((im) => ({ type: 'image_url', image_url: { url: `data:${im.mime};base64,${im.data}` } }))]
     : prompt;
   const res = await fetch(m.url, {
     method: 'POST',
@@ -74,7 +81,7 @@ async function callOpenAI(m, key, history, prompt, image) {
     body: JSON.stringify({
       model: m.model,
       messages: [
-        { role: 'system', content: SYSTEM },
+        { role: 'system', content: system },
         ...history.map((h) => ({ role: h.role === 'model' ? 'assistant' : 'user', content: h.text })),
         { role: 'user', content },
       ],
@@ -86,7 +93,7 @@ async function callOpenAI(m, key, history, prompt, image) {
 }
 
 exports.handler = async (event) => {
-  connectLambda(event);
+  if (blobs) { try { blobs.connectLambda(event); } catch (e) { console.error('Blobs tidak tersambung:', e.message); } }
   const owner = isOwner(event);
   const ip = ipOf(event);
   const d = day();
@@ -94,7 +101,7 @@ exports.handler = async (event) => {
   // GET: daftar model yang key-nya sudah terpasang + sisa jatah
   if (event.httpMethod === 'GET') {
     let used = null;
-    if (!owner) { try { used = await count(getStore('usage'), `${d}/${ip}`); } catch (e) { console.error(e.message); } }
+    if (!owner) { try { used = await count(openStore(), `${d}/${ip}`); } catch (e) { console.error(e.message); } }
     return json(200, { models: available().map(({ id, name, vision }) => ({ id, name, vision: !!vision })), used, limit: owner ? null : DAILY });
   }
   if (event.httpMethod !== 'POST') return json(405, { error: 'Method tidak diizinkan.' });
@@ -111,24 +118,30 @@ exports.handler = async (event) => {
   if (!list.length) return json(500, { error: 'Belum ada API key yang dipasang di server.' });
   const m = list.find((x) => x.id === body.model) || list[0];
 
-  const prompt = String(body.prompt || '').slice(0, 8000);
-  const { image } = body;
-  if (!prompt && !image) return json(400, { error: 'Pesan kosong.' });
-  if (image) {
-    if (!m.vision) return json(400, { error: `${m.name} belum bisa membaca gambar. Pilih model lain.` });
-    if (!(/^image\/(jpeg|png|webp)$/.test(image.mime) && typeof image.data === 'string')) {
-      return json(400, { error: 'Format gambar tidak didukung.' });
-    }
+  const images = Array.isArray(body.images) ? body.images : [];
+  const prompt = String(body.prompt || '').slice(0, 100000);
+  if (!prompt && !images.length) return json(400, { error: 'Pesan kosong.' });
+  if (images.length) {
+    if (!m.vision) return json(400, { error: `${m.name} belum bisa membaca gambar atau video. Pilih model lain.` });
+    const bad = images.length > 10 || images.some((im) => !(im && /^image\/(jpeg|png|webp)$/.test(im.mime) && typeof im.data === 'string' && im.data.length < 2e6));
+    if (bad) return json(400, { error: 'Gambar tidak valid atau terlalu besar (maksimal 10 gambar).' });
   }
-  const history = (Array.isArray(body.history) ? body.history : []).slice(-20).map((h) => ({
-    role: h.role === 'model' ? 'model' : 'user',
-    text: String(h.text).slice(0, 4000),
-  }));
+
+  // Riwayat: maksimal 20 pesan dan 200 ribu karakter, yang paling lama dibuang duluan
+  let budget = 200000;
+  const history = [];
+  for (const h of (Array.isArray(body.history) ? body.history : []).slice(-20).reverse()) {
+    const text = String(h.text).slice(0, 70000);
+    if (text.length > budget) break;
+    budget -= text.length;
+    history.unshift({ role: h.role === 'model' ? 'model' : 'user', text });
+  }
+  while (history[0] && history[0].role === 'model') history.shift();
 
   let store, used = 0;
   if (!owner) {
     try {
-      store = getStore('usage');
+      store = openStore();
       used = await count(store, `${d}/${ip}`);
       if (used >= DAILY) return json(429, { error: `Jatah ${DAILY} pesan hari ini sudah habis. Coba lagi besok.`, used, limit: DAILY });
       if ((await count(store, `${d}/_all`)) >= TOTAL) return json(429, { error: 'Kuota harian aplikasi sudah penuh. Coba lagi besok.' });
@@ -140,7 +153,7 @@ exports.handler = async (event) => {
 
   try {
     const call = m.provider === 'gemini' ? callGemini : callOpenAI;
-    const reply = await call(m, process.env[m.key], history, prompt || 'Jelaskan gambar ini.', image);
+    const reply = await call(m, process.env[m.key], history, prompt || 'Jelaskan gambar ini.', images, body.voice ? SYSTEM_VOICE : SYSTEM);
     if (!owner) {
       try {
         await store.setJSON(`${d}/${ip}`, used + 1);
@@ -150,6 +163,6 @@ exports.handler = async (event) => {
     return json(200, { reply: reply || 'Maaf, tidak ada jawaban.', used: owner ? null : used + 1, limit: owner ? null : DAILY });
   } catch (e) {
     console.error(`${m.name} error:`, e.message);
-    return json(502, { error: `${m.name} sedang bermasalah. Coba lagi atau pilih model lain.` });
+    return json(502, { error: `${m.name} sedang bermasalah. Kalau lampiranmu besar, coba yang lebih kecil atau pilih model lain.` });
   }
 };
