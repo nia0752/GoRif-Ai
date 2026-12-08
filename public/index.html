@@ -160,6 +160,7 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 .fcard .err{color:var(--danger);font-size:.8rem}
 .pr{font-size:.8rem;color:var(--muted);margin-top:.3rem;max-width:420px}
 .pr summary{cursor:pointer}
+.aud.vid{height:auto;max-height:220px;background:#000;border-radius:var(--r-card)}
 .aud{display:block;width:100%;max-width:380px;margin:.15rem 0 .4rem;height:36px}
 
 @keyframes pop{0%{opacity:0;transform:scale(.6)}70%{transform:scale(1.06)}100%{opacity:1;transform:none}}
@@ -277,7 +278,7 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
   <div id="menu" hidden>
     <button type="button" data-act="file">Lampirkan file<small>Gambar, video, PDF, Word, Excel, PPT, ZIP, teks, kode (sampai 500 MB)</small></button>
     <button type="button" data-act="pdf">PDF ke Word<small>Ubah PDF jadi DOCX, struktur tetap rapi</small></button>
-    <button type="button" data-act="aud">Bersihkan audio<small>Hilangkan noise motor, angin, keramaian</small></button>
+    <button type="button" data-act="aud">Bersihkan audio atau video<small>Hilangkan noise motor, angin, keramaian</small></button>
     <button type="button" data-act="gen">Buat gambar<small>Tulis deskripsi, AI menggambarkannya</small></button>
     <button type="button" data-act="talk">Ngobrol suara<small>Bicara langsung dengan AI</small></button>
   </div>
@@ -693,25 +694,66 @@ async function cleanAudio(file, level, onProg) {
   out.forEach((d) => { for (let i = 0; i < d.length; i++) d[i] *= gain; });
   return encodeWav(out, SR48);
 }
+// Video: suara diambil, dibersihkan, lalu dipasang lagi tanpa menyentuh gambar (-c:v copy, tidak di-encode ulang).
+// Hasil MP4 (H.264 + AAC 48 kHz) atau WebM (Opus), standar yang dibuka semua aplikasi edit video.
+const isVid = (f) => f.type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv|avi)$/i.test(f.name);
+let ffP = null;
+function loadFF(onProg) {
+  return ffP ||= (async () => {
+    onProg('Memuat mesin video (sekali saja, sekitar 30 MB)...');
+    await loadScript('/ffmpeg/ffmpeg.js');
+    const NS = window.FFmpegWASM || window.FFmpeg, ff = new (NS.FFmpeg || NS)();
+    await ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' });
+    return ff;
+  })().catch(() => { ffP = null; throw new Error('Mesin video belum tersedia di situs ini. Coba lagi nanti, atau kirim audionya saja.'); });
+}
+async function cleanVideo(file, level, onProg) {
+  const ff = await loadFF(onProg);
+  const ext = (file.name.split('.').pop() || 'mp4').toLowerCase().replace(/[^a-z0-9]/g, '') || 'mp4';
+  const inName = 'in.' + ext, web = ext === 'webm', outName = web ? 'out.webm' : 'out.mp4';
+  const rm = (n) => ff.deleteFile(n).catch(() => {});
+  try {
+    onProg('Membaca video...');
+    await ff.writeFile(inName, new Uint8Array(await file.arrayBuffer()));
+    onProg('Mengambil suara dari video...');
+    if (await ff.exec(['-i', inName, '-vn', '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', '-y', 'a.wav'])) throw new Error('Video ini tidak punya suara atau formatnya belum didukung.');
+    const wavIn = new Blob([await ff.readFile('a.wav')], { type: 'audio/wav' }); await rm('a.wav');
+    const wav = await cleanAudio(wavIn, level, onProg);
+    await ff.writeFile('c.wav', new Uint8Array(await wav.arrayBuffer()));
+    const pg = ({ progress }) => onProg(`Memasang suara bersih ke video... ${Math.round(Math.min(1, Math.max(0, progress)) * 100)}%`);
+    onProg('Memasang suara bersih ke video...'); ff.on('progress', pg);
+    let code;
+    try {
+      code = await ff.exec(['-i', inName, '-i', 'c.wav', '-map', '0:v:0', '-map', '1:a:0', '-c:v', 'copy',
+        ...(web ? ['-c:a', 'libopus', '-b:a', '160k'] : ['-c:a', 'aac', '-b:a', '192k', '-movflags', '+faststart']),
+        '-ar', '48000', '-map_metadata', '0', '-y', outName]);
+    } finally { ff.off('progress', pg); }
+    if (code) return { blob: wav, ext: 'wav', note: 'Video tidak bisa digabung ulang di browser ini, jadi yang tersedia audio bersih saja (WAV). Gabungkan ke videomu di aplikasi edit.' };
+    return { blob: new Blob([await ff.readFile(outName)], { type: web ? 'video/webm' : 'video/mp4' }), ext: web ? 'webm' : 'mp4' };
+  } finally { await Promise.all([rm(inName), rm('c.wav'), rm(outName)]); }
+}
 async function showClean(file, level, box, row) {
   const orig = URL.createObjectURL(file);
   box.replaceChildren(dotsEl()); const status = document.createElement('p'); status.className = 'pr'; box.appendChild(status);
   try {
-    const blob = await cleanAudio(file, level, (t) => { status.textContent = t; });
-    const name = safeName(file.name.replace(/\.[^.]+$/, '') + '-bersih', 'wav');
-    const au = (src, label) => { const w = document.createElement('div'); w.className = 'pr'; const a = document.createElement('audio'); a.controls = true; a.src = src; a.className = 'aud'; w.append(label, a); return w; };
+    const prog = (t) => { status.textContent = t; };
+    const res = isVid(file) ? await cleanVideo(file, level, prog) : { blob: await cleanAudio(file, level, prog), ext: 'wav' };
+    const blob = res.blob, isV = res.ext !== 'wav';
+    const name = safeName(file.name.replace(/\.[^.]+$/, '') + '-bersih', res.ext);
+    const au = (src, label) => { const w = document.createElement('div'); w.className = 'pr'; const a = document.createElement(isV ? 'video' : 'audio'); a.controls = true; a.src = src; a.className = isV ? 'aud vid' : 'aud'; if (isV) a.preload = 'metadata'; w.append(label, a); return w; };
     const lv = document.createElement('div'); lv.className = 'actions';
     Object.entries(AUDIO_LEVELS).forEach(([k, v]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = (k === level ? '✓ ' : '') + v.label; b.onclick = () => showClean(file, k, box, row); lv.appendChild(b); });
-    box.replaceChildren(fileCard({ name, ext: 'wav', info: `Audio bersih, ${(blob.size / 1048576).toFixed(1)} MB`, make: async () => blob }),
+    box.replaceChildren(fileCard({ name, ext: res.ext, info: `${isV ? 'Video, suara bersih' : 'Audio bersih'}, ${(blob.size / 1048576).toFixed(1)} MB`, make: async () => blob }),
       au(orig, 'Asli'), au(URL.createObjectURL(blob), 'Hasil'), lv);
-    const n = document.createElement('p'); n.className = 'pr'; n.textContent = 'Kurang bersih? Pilih Maksimal. Suara terdengar kurang alami? Pilih Alami. Suara orang lain di keramaian sulit dipisahkan sepenuhnya.'; box.appendChild(n);
+    const n = document.createElement('p'); n.className = 'pr'; n.textContent = (res.note ? res.note + ' ' : '') + (isV ? 'Gambar tidak diubah sama sekali (tanpa kompres ulang), jadi tetap bisa diedit. ' : '') + 'Kurang bersih? Pilih Maksimal. Suara terdengar kurang alami? Pilih Alami. Suara orang lain di keramaian sulit dipisahkan sepenuhnya.'; box.appendChild(n);
   } catch (err) { box.textContent = err.message || 'Audio tidak bisa diproses.'; row.classList.add('error'); }
   scrollDown();
 }
 $('audIn').onchange = (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (f.size > 80 * 1048576) return addError('Untuk pembersih audio, file maksimal 80 MB (audio diurai jadi data mentah yang jauh lebih besar di memori).');
-  addUser('Bersihkan audio', [], [f.name]);
+  const lim = isVid(f) ? 200 : 80;
+  if (f.size > lim * 1048576) return addError(`Untuk pembersih ${isVid(f) ? 'video' : 'audio'}, file maksimal ${lim} MB (suara diurai jadi data mentah yang jauh lebih besar di memori).`);
+  addUser(isVid(f) ? 'Bersihkan suara video' : 'Bersihkan audio', [], [f.name]);
   const box = document.createElement('div'); const row = addAI(box);
   showClean(f, 'bersih', box, row);
 };
