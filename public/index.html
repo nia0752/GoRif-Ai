@@ -156,7 +156,11 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 .fcard b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:210px}
 .fcard small{color:var(--muted)}
 .fext{flex:none;min-width:46px;text-align:center;font-weight:700;font-size:.75rem;background:var(--accent);color:var(--accent-ink);border-radius:calc(var(--r-card) - 4px);padding:.45rem .3rem}
-.fcard button{margin-left:auto;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-btn);padding:.4rem .9rem;font-weight:600;font-size:.85rem}
+.fcard .btns{margin-left:auto;display:flex;gap:.4rem}
+.fcard button{background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-btn);padding:.4rem .9rem;font-weight:600;font-size:.85rem}
+.prevBox{position:fixed;inset:0;z-index:30;background:#000a;display:flex;flex-direction:column;padding:.6rem;gap:.5rem}
+.prevBox iframe{flex:1;border:0;border-radius:12px;background:#fff;width:100%}
+.prevBox button{align-self:flex-end;background:var(--accent);color:var(--accent-ink);border:none;border-radius:var(--r-btn);padding:.5rem 1.1rem;font-weight:600}
 .fcard .err{color:var(--danger);font-size:.8rem}
 .pr{font-size:.8rem;color:var(--muted);margin-top:.3rem;max-width:420px}
 .pr summary{cursor:pointer}
@@ -442,12 +446,13 @@ function saveBlob(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-function fileCard({ name, ext, info, make }) {
+function fileCard({ name, ext, info, make, view }) {
   const c = document.createElement('div'); c.className = 'fcard';
-  c.innerHTML = '<span class="fext"></span><div><b></b><small></small></div><button type="button">Unduh</button>';
+  c.innerHTML = '<span class="fext"></span><div><b></b><small></small></div><span class="btns"><button type="button" class="v" hidden>Lihat</button><button type="button" class="dl">Unduh</button></span>';
   c.querySelector('.fext').textContent = ext.toUpperCase().slice(0, 5);
   c.querySelector('b').textContent = name; c.querySelector('small').textContent = info;
-  const btn = c.querySelector('button');
+  const btn = c.querySelector('.dl');
+  if (view) { const v = c.querySelector('.v'); v.hidden = false; v.onclick = view; }
   btn.onclick = async () => {
     btn.disabled = true; btn.textContent = 'Menyiapkan...';
     c.querySelector('.err')?.remove();
@@ -459,6 +464,16 @@ function fileCard({ name, ext, info, make }) {
 }
 const accentHex = () => { const a = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); return /^#[0-9a-f]{6}$/i.test(a) ? a.slice(1) : '0B8F7E'; };
 const text_ = (v) => String(v == null ? '' : v);
+// Pratinjau HTML/SVG dalam iframe terisolasi (sandbox tanpa akses ke data aplikasi)
+function showPreview(html) {
+  const b = document.createElement('div'); b.className = 'prevBox';
+  const f = document.createElement('iframe'); f.setAttribute('sandbox', 'allow-scripts'); f.srcdoc = html;
+  const x = document.createElement('button'); x.type = 'button'; x.textContent = 'Tutup'; x.onclick = () => b.remove();
+  b.append(x, f); document.body.appendChild(b);
+}
+// **tebal** dan *miring* di dalam teks dokumen
+const mdRuns = (D, t) => text_(t).split(/(\*\*[^*]+\*\*|\*[^*\s][^*]*\*)/).filter(Boolean).map((s) => s.startsWith('**') ? new D.TextRun({ text: s.slice(2, -2), bold: true }) : s.length > 2 && s[0] === '*' && s.endsWith('*') ? new D.TextRun({ text: s.slice(1, -1), italics: true }) : new D.TextRun(s));
+const noMd = (t) => text_(t).replace(/\*\*([^*]+)\*\*/g, '$1').replace(/\*([^*\s][^*]*)\*/g, '$1');
 
 function specCard(s) {
   const t = s.type;
@@ -494,9 +509,9 @@ function specCard(s) {
       const out = [];
       for (const b of blocks) {
         if (b.h) out.push(new D.Paragraph({ text: text_(b.text), heading: H[Math.min(3, Math.max(1, +b.h || 1))] }));
-        else if (b.p != null) out.push(new D.Paragraph({ text: text_(b.p), spacing: { after: 140 } }));
-        else if (b.ul) b.ul.forEach((x) => out.push(new D.Paragraph({ text: text_(x), bullet: { level: 0 } })));
-        else if (b.ol) b.ol.forEach((x, i) => out.push(new D.Paragraph({ text: `${i + 1}. ${text_(x)}`, indent: { left: 360 } })));
+        else if (b.p != null) out.push(new D.Paragraph({ children: mdRuns(D, b.p), spacing: { after: 140 } }));
+        else if (b.ul) b.ul.forEach((x) => out.push(new D.Paragraph({ children: mdRuns(D, x), bullet: { level: 0 } })));
+        else if (b.ol) b.ol.forEach((x, i) => out.push(new D.Paragraph({ children: [new D.TextRun(`${i + 1}. `), ...mdRuns(D, x)], indent: { left: 360 } })));
         else if (b.table) out.push(tableOf(D, b.table));
       }
       return D.Packer.toBlob(new D.Document({ sections: [{ children: out }] }));
@@ -518,6 +533,28 @@ function specCard(s) {
       return null;
     } });
   }
+  if (t === 'pdf') {
+    const name = safeName(s.name, 'pdf'), blocks = Array.isArray(s.blocks) ? s.blocks : [];
+    if (!blocks.length) throw new Error('kosong');
+    return fileCard({ name, ext: 'pdf', info: 'Dokumen PDF', make: async () => {
+      await loadScript(LIB.jspdf);
+      const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' }), W = doc.internal.pageSize.getWidth(), Hh = doc.internal.pageSize.getHeight(), M = 56;
+      let y = M;
+      const add = (txt, size, bold, indent = 0, gap = 6) => {
+        doc.setFont('helvetica', bold ? 'bold' : 'normal'); doc.setFontSize(size);
+        for (const l of doc.splitTextToSize(noMd(txt), W - 2 * M - indent)) { if (y > Hh - M) { doc.addPage(); y = M; } doc.text(l, M + indent, y); y += size * 1.35; }
+        y += gap;
+      };
+      for (const b of blocks) {
+        if (b.h) add(b.text, [0, 22, 17, 14][Math.min(3, Math.max(1, +b.h || 1))], true, 0, 8);
+        else if (b.p != null) add(b.p, 11, false);
+        else if (b.ul) b.ul.forEach((x) => add('•  ' + text_(x), 11, false, 12, 3));
+        else if (b.ol) b.ol.forEach((x, i) => add(`${i + 1}.  ${text_(x)}`, 11, false, 12, 3));
+        else if (b.table) b.table.forEach((r, i) => add(r.map(text_).join('   |   '), 10.5, i === 0, 0, 2));
+      }
+      return doc.output('blob');
+    } });
+  }
   if (t === 'zip') {
     const name = safeName(s.name, 'zip'), fs = Array.isArray(s.files) ? s.files : [];
     if (!fs.length) throw new Error('kosong');
@@ -529,13 +566,15 @@ function specCard(s) {
   }
   if (t === 'file') {
     const name = safeName(s.name || 'file.txt'), content = text_(s.content);
-    return fileCard({ name, ext: name.split('.').pop(), info: `${content.length} karakter`, make: async () => new Blob([content], { type: 'text/plain;charset=utf-8' }) });
+    const ext = name.split('.').pop().toLowerCase(), web = ['html', 'htm', 'svg'].includes(ext);
+    return fileCard({ name, ext, info: `${content.length} karakter`, make: async () => new Blob([content], { type: 'text/plain;charset=utf-8' }),
+      view: web ? () => showPreview(ext === 'svg' ? `<body style="margin:0;display:grid;place-items:center;min-height:100vh">${content}</body>` : content) : null });
   }
   throw new Error('tipe tidak dikenal');
 }
 function tableOf(D, rows) {
   const w = Math.max(...rows.map((r) => r.length));
-  return new D.Table({ width: { size: 100, type: D.WidthType.PERCENTAGE }, rows: rows.map((r, ri) => new D.TableRow({ children: Array.from({ length: w }, (_, c) => new D.TableCell({ children: [new D.Paragraph({ children: [new D.TextRun({ text: text_(r[c]), bold: ri === 0 })] })] })) })) });
+  return new D.Table({ width: { size: 100, type: D.WidthType.PERCENTAGE }, rows: rows.map((r, ri) => new D.TableRow({ children: Array.from({ length: w }, (_, c) => new D.TableCell({ children: [new D.Paragraph({ children: [...(ri === 0 ? [new D.TextRun({ text: noMd(r[c]), bold: true })] : mdRuns(D, r[c]))] })] })) })) });
 }
 
 // ---------- PDF ke Word (di browser, tanpa API) ----------
@@ -623,7 +662,88 @@ $('pdfIn').onchange = async (e) => {
 
 // ---------- Bersihkan audio (noise motor, angin, keramaian) ----------
 // RNNoise (jaringan saraf, jalan di browser) + filter frekuensi rendah + kompresor + penyeimbang volume. File tidak dikirim ke server.
-const AUDIO_LEVELS = { alami: { wet: .85, pass: 1, label: 'Alami' }, bersih: { wet: 1, pass: 1, label: 'Bersih' }, maksimal: { wet: 1, pass: 2, label: 'Maksimal' } };
+// spec: pengurang noise spektral (alpha = kekuatan, floor = batas peredaman, wind = peredam angin). gate: peredam suara di bawah level suara utama.
+// target: volume suara utama (RMS). hp: batas filter dengung. pres: penguat kejernihan (dB).
+const AUDIO_LEVELS = {
+  reporter: { label: 'Fokus suara', wet: 1, pass: 2, spec: { alpha: 2.6, floor: .06, wind: 1 }, gate: { t: .18, min: .22 }, target: .178, hp: 150, pres: 3, ratio: 4 },
+  maksimal: { label: 'Maksimal', wet: 1, pass: 2, spec: { alpha: 1.8, floor: .1, wind: .7 }, gate: { t: .12, min: .35 }, target: .15, hp: 120, pres: 2, ratio: 3 },
+  bersih: { label: 'Bersih', wet: 1, pass: 1, spec: { alpha: 1.2, floor: .2, wind: .5 }, target: .126, hp: 100, pres: 1.5, ratio: 3 },
+  alami: { label: 'Alami', wet: .85, pass: 1, target: .126, hp: 90, pres: 1.5, ratio: 3 },
+};
+// FFT radix-2 di tempat
+function makeFFT(n) {
+  const rev = new Uint32Array(n), cs = new Float32Array(n / 2), sn = new Float32Array(n / 2), bits = Math.log2(n);
+  for (let i = 0; i < n; i++) { let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b); rev[i] = r; }
+  for (let k = 0; k < n / 2; k++) { cs[k] = Math.cos(2 * Math.PI * k / n); sn[k] = -Math.sin(2 * Math.PI * k / n); }
+  return (re, im, inv) => {
+    for (let i = 0; i < n; i++) { const j = rev[i]; if (j > i) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } }
+    for (let size = 2; size <= n; size <<= 1) {
+      const half = size >> 1, step = n / size;
+      for (let i = 0; i < n; i += size) for (let j = 0, k = 0; j < half; j++, k += step) {
+        const wr = cs[k], wi = inv ? -sn[k] : sn[k], a = i + j, b = a + half;
+        const tr = re[b] * wr - im[b] * wi, ti = re[b] * wi + im[b] * wr;
+        re[b] = re[a] - tr; im[b] = im[a] - ti; re[a] += tr; im[a] += ti;
+      }
+    }
+    if (inv) for (let i = 0; i < n; i++) { re[i] /= n; im[i] /= n; }
+  };
+}
+// Pengurang noise spektral. Noise latar (angin, dengung motor, murmur kerumunan) diikuti terus selama tidak ada suara utama;
+// "suara utama" dikenali dari levelnya yang jauh di atas level latar (reporter dekat mikrofon). Lalu Wiener over-subtraction.
+// Peredam angin: tanpa suara utama, bass (di bawah 700 Hz) dibuang habis; saat ada suara, bass dikurangi dengan perkiraan noise lebih besar.
+async function spectralDenoise(x, p) {
+  const N = 2048, H = 512, B = N / 2 + 1, fft = makeFFT(N), len = x.length, hz = SR48 / N;
+  const win = new Float32Array(N); for (let i = 0; i < N; i++) win[i] = Math.sqrt(.5 - .5 * Math.cos(2 * Math.PI * i / N));
+  const out = new Float32Array(len), re = new Float32Array(N), im = new Float32Array(N);
+  const S = new Float32Array(B), NZ = new Float32Array(B), G = new Float32Array(B).fill(1), G0 = new Float32Array(B);
+  const v0 = Math.round(1000 / hz), v1 = Math.round(4000 / hz), wk = Math.round(700 / hz);
+  const R = 700, ring = new Float32Array(R); let rn = 0, base = 0, hold = 0;
+  const frames = Math.ceil((len + N - H) / H);
+  for (let f = 0; f < frames; f++) {
+    const pos = f * H - (N - H);
+    for (let i = 0; i < N; i++) { const j = pos + i; re[i] = j >= 0 && j < len ? x[j] * win[i] : 0; im[i] = 0; }
+    fft(re, im, false);
+    let emid = 0;
+    for (let k = 0; k < B; k++) { const P = re[k] * re[k] + im[k] * im[k]; S[k] = f ? .75 * S[k] + .25 * P : P; if (k >= v0 && k <= v1) emid += S[k]; }
+    ring[f % R] = emid; rn = Math.min(R, f + 1);
+    if (f % 8 === 0 && rn >= 40) { const a = Array.from(ring.subarray(0, rn)).sort((u, v) => u - v); base = a[Math.floor(rn * .25)]; }
+    hold = rn >= 40 && base > 0 && emid > 5 * base ? 24 : Math.max(0, hold - 1);
+    const speech = hold > 0, learn = f < 30;
+    for (let k = 0; k < B; k++) {
+      if (learn) NZ[k] = f ? Math.min(NZ[k], S[k]) * 1 + 0 : S[k];
+      else if (!speech) NZ[k] += (S[k] - NZ[k]) * (S[k] > NZ[k] ? .025 : .5);
+      G0[k] = Math.max(p.floor, 1 - p.alpha * 1.7 * NZ[k] / (S[k] + 1e-12));
+    }
+    if (p.wind) for (let k = 0; k < wk; k++) G0[k] = speech ? Math.max(p.floor, 1 - p.alpha * 3 * NZ[k] / (S[k] + 1e-12)) : p.floor + (G0[k] - p.floor) * (1 - p.wind);
+    for (let k = 0; k < B; k++) {
+      const gs = (G0[Math.max(0, k - 1)] + 2 * G0[k] + G0[Math.min(B - 1, k + 1)]) / 4;
+      G[k] = gs > G[k] ? gs : Math.max(gs, G[k] * .85);   // naik cepat, turun pelan: mengurangi bunyi "musik" sisa
+      re[k] *= G[k]; im[k] *= G[k];
+      if (k > 0 && k < N / 2) { re[N - k] *= G[k]; im[N - k] *= G[k]; }
+    }
+    fft(re, im, true);
+    for (let i = 0; i < N; i++) { const j = pos + i; if (j >= 0 && j < len) out[j] += re[i] * win[i] * .5; }
+    if (f % 300 === 0) await tick();
+  }
+  return out;
+}
+// Level (RMS per 10 ms) dan persentil, untuk gerbang dan pengukuran
+function envelope(chs) {
+  const n = Math.floor(chs[0].length / 480), e = new Float32Array(n);
+  for (let b = 0; b < n; b++) { let s = 0; for (const d of chs) for (let i = b * 480; i < b * 480 + 480; i++) s += d[i] * d[i]; e[b] = Math.sqrt(s / (480 * chs.length)); }
+  return e;
+}
+const pct = (e, q) => { const a = Array.from(e).filter((v) => v > 1e-5).sort((x, y) => x - y); return a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))] : 1e-5; };
+const dB = (v) => 20 * Math.log10(v || 1e-9);
+// Meredam apa pun yang jauh lebih pelan dari suara utama (reporter dekat mikrofon, kerumunan jauh)
+function levelGate(chs, g) {
+  const e = envelope(chs), ref = pct(e, .85), T = ref * g.t, n = e.length, tg = new Float32Array(n);
+  for (let i = 0; i < n; i++) tg[i] = e[i] >= T ? 1 : Math.max(g.min, e[i] / T);
+  let s = 1;
+  const gs = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const t = Math.max(tg[i], tg[i + 1] || 0, tg[i + 2] || 0); s += (t - s) * (t > s ? .6 : .12); gs[i] = s; }   // melihat ke depan 20 ms agar awal kata tidak terpotong
+  for (const d of chs) for (let b = 0; b < n; b++) { const a = gs[b], c = gs[b + 1] ?? a; for (let i = 0; i < 480; i++) d[b * 480 + i] *= a + (c - a) * i / 480; }
+}
 const SR48 = 48000;
 const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
 const loadRnnoise = () => (loadRnnoise.p ||= withTimeout(import(CDN + '@shiguredo/rnnoise-wasm@2025.1.5/+esm').then((m) => m.Rnnoise.load()), 60000, 'waktu habis memuat RNNoise').catch((e) => { loadRnnoise.p = null; console.error('rnnoise:', e); throw e; }));
@@ -669,12 +789,13 @@ async function cleanAudio(file, level, onProg, st = {}) {
   try { src = await actx.decodeAudioData(await file.arrayBuffer()); }
   catch { throw new Error('Format ini belum bisa dibaca browser. Coba MP3, WAV, M4A, atau MP4.'); }
   finally { actx.close(); }
-  let rn = null; const chs = [];
+  let rn = null; const chs = [], dryAll = [];
   try { rn = await loadRnnoise(); } catch (e) { st.note = 'Mesin AI pembersih tidak bisa dimuat (' + (e.message || e) + '), jadi hanya filter suara dasar yang dipakai.'; }
   const nch = Math.min(2, src.numberOfChannels);
   for (let c = 0; c < nch; c++) {
-    const dry = src.getChannelData(c); let cur = dry;
-    const scale = rn ? await pickScale(rn, dry) : 1;
+    const dry = src.getChannelData(c); let cur = dry; dryAll.push(dry);
+    if (L.spec) { onProg(`Meredam angin dan kerumunan... ${Math.round(c / nch * 100)}%`); cur = await spectralDenoise(cur, L.spec); }
+    const scale = rn ? await pickScale(rn, cur) : 1;
     for (let p = 0; rn && p < L.pass; p++) cur = await denoiseChannel(rn, cur, scale, (f) => onProg(`Membersihkan suara... ${Math.round(((c + (p + f) / L.pass) / nch) * 100)}%`));
     const mix = new Float32Array(dry.length);
     for (let i = 0; i < mix.length; i++) mix[i] = cur[i] * L.wet + dry[i] * (1 - L.wet);
@@ -685,18 +806,23 @@ async function cleanAudio(file, level, onProg, st = {}) {
   chs.forEach((d, c) => buf.copyToChannel(d, c));
   const node = (t, f, o = {}) => { const b = oc.createBiquadFilter(); b.type = t; b.frequency.value = f; Object.entries(o).forEach(([k, v]) => (b[k].value = v)); return b; };
   const s = oc.createBufferSource(); s.buffer = buf;
-  const hp1 = node('highpass', 90, { Q: .707 }), hp2 = node('highpass', 90, { Q: .707 }), pres = node('peaking', 3000, { Q: 1, gain: 1.5 });
+  const hp1 = node('highpass', L.hp, { Q: .707 }), hp2 = node('highpass', L.hp, { Q: .707 }), pres = node('peaking', 3000, { Q: 1, gain: L.pres });
   const comp = oc.createDynamicsCompressor();
-  Object.entries({ threshold: -26, knee: 12, ratio: 3, attack: .005, release: .2 }).forEach(([k, v]) => (comp[k].value = v));
+  Object.entries({ threshold: -26, knee: 12, ratio: L.ratio, attack: .005, release: .2 }).forEach(([k, v]) => (comp[k].value = v));
   s.connect(hp1).connect(hp2).connect(pres).connect(comp).connect(oc.destination); s.start();
   const done = await oc.startRendering(), out = [];
   for (let c = 0; c < nch; c++) out.push(done.getChannelData(c).subarray(st.trim || 0));   // st.trim: buang bagian pemanasan di awal potongan
-  // Samakan volume: target rata-rata sekitar -18 dBFS pada bagian yang bersuara, puncak tidak melewati 0,97
-  let sum = 0, cnt = 0, peak = 0;
-  for (const d of out) for (let i = 0; i < d.length; i++) { const a = Math.abs(d[i]); if (a > peak) peak = a; if (a > .01) { sum += a * a; cnt++; } }
-  if (st.target == null && cnt) st.target = .126 / Math.sqrt(sum / cnt);   // volume potongan pertama dipakai untuk semua potongan, supaya tidak naik-turun
-  const gain = Math.min(10, .97 / (peak || 1), st.target ?? 1);
-  out.forEach((d) => { for (let i = 0; i < d.length; i++) d[i] *= gain; });
+  if (L.gate) levelGate(out, L.gate);
+  // Volume: suara utama dinaikkan ke target (reporter terdengar jelas), lalu pembatas lembut agar tidak pecah
+  const env = envelope(out), ref = pct(env, .85), act = env.filter((v) => v >= ref * .35), rmsAct = Math.sqrt(act.reduce((s, v) => s + v * v, 0) / (act.length || 1)) || 1e-4;
+  if (st.gain == null) st.gain = Math.min(30, L.target / rmsAct);   // sama untuk semua potongan, supaya volume tidak naik-turun
+  const gain = st.gain;
+  out.forEach((d) => { for (let i = 0; i < d.length; i++) { const v = d[i] * gain, a = Math.abs(v); d[i] = a < .8 ? v : Math.sign(v) * (.8 + .19 * Math.tanh((a - .8) / .19)); } });
+  if (!st.stats) {   // ukuran hasil: jarak antara suara utama dan noise latar (persentil 90 vs 10 dari level), sebelum dan sesudah
+    const e0 = envelope(dryAll), e1 = env;
+    st.stats = { snr0: dB(pct(e0, .9)) - dB(pct(e0, .1)), snr1: dB(pct(e1, .9)) - dB(pct(e1, .1)), up: dB(rmsAct * gain) - dB(Math.sqrt(e0.filter((v) => v >= pct(e0, .85) * .35).reduce((s, v, _, a) => s + v * v / a.length, 0)) || 1e-4) };
+  }
+  st.rn = !!rn;
   return encodeWav(out, SR48);
 }
 // Video: suara diambil, dibersihkan, lalu dipasang lagi tanpa menyentuh gambar (-c:v copy, tidak di-encode ulang).
@@ -781,7 +907,8 @@ async function showClean(file, level, box, row) {
         catch (e2) { throw new Error(`${e1.message}. Cara cadangan juga gagal: ${e2.message}`); }
       }
     } else res = { blob: await cleanAudio(file, level, prog, cst), ext: 'wav' };
-    res.note = [res.note, cst.note].filter(Boolean).join(' ');
+    const ss = cst.stats;
+    res.note = [res.note, cst.note, ss ? `Jarak suara ke noise: ${ss.snr0.toFixed(0)} dB menjadi ${ss.snr1.toFixed(0)} dB (makin besar makin bersih). Volume suara utama ${ss.up >= 0 ? 'naik' : 'turun'} sekitar ${Math.abs(ss.up).toFixed(0)} dB. Mesin AI RNNoise: ${cst.rn ? 'aktif' : 'tidak aktif'}.` : ''].filter(Boolean).join(' ');
     const blob = res.blob, isV = res.ext !== 'wav';
     const name = safeName(file.name.replace(/\.[^.]+$/, '') + '-bersih', res.ext);
     const au = (src, label) => { const w = document.createElement('div'); w.className = 'pr'; const a = document.createElement(isV ? 'video' : 'audio'); a.controls = true; a.src = src; a.className = isV ? 'aud vid' : 'aud'; if (isV) a.preload = 'metadata'; w.append(label, a); return w; };
@@ -789,7 +916,7 @@ async function showClean(file, level, box, row) {
     Object.entries(AUDIO_LEVELS).forEach(([k, v]) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = (k === level ? '✓ ' : '') + v.label; b.onclick = () => showClean(file, k, box, row); lv.appendChild(b); });
     box.replaceChildren(fileCard({ name, ext: res.ext, info: `${isV ? 'Video, suara bersih' : 'Audio bersih'}, ${(blob.size / 1048576).toFixed(1)} MB`, make: async () => blob }),
       au(orig, 'Asli'), au(URL.createObjectURL(blob), 'Hasil'), lv);
-    const n = document.createElement('p'); n.className = 'pr'; n.textContent = (res.note ? res.note + ' ' : '') + (isV ? 'Gambar tidak diubah sama sekali (tanpa kompres ulang), jadi tetap bisa diedit. ' : '') + 'Kurang bersih? Pilih Maksimal. Suara terdengar kurang alami? Pilih Alami. Suara orang lain di keramaian sulit dipisahkan sepenuhnya.'; box.appendChild(n);
+    const n = document.createElement('p'); n.className = 'pr'; n.textContent = (res.note ? res.note + ' ' : '') + (isV ? 'Gambar tidak diubah sama sekali (tanpa kompres ulang), jadi tetap bisa diedit. ' : '') + 'Masih berisik? Pilih Fokus suara. Suara terdengar kurang alami? Pilih Alami atau Bersih. Suara orang lain di keramaian sulit dipisahkan sepenuhnya.'; box.appendChild(n);
   } catch (err) { console.error('showClean:', err); box.textContent = (err.message || 'Audio tidak bisa diproses.') + ' [rincian: ' + (err.name || 'Error') + ']'; row.classList.add('error'); }
   scrollDown();
 }
@@ -798,7 +925,7 @@ $('audIn').onchange = (e) => {
   if (tooBig(f)) return addError(tooBig(f));
   addUser(isVid(f) ? 'Bersihkan suara video' : 'Bersihkan audio', [], [f.name]);
   const box = document.createElement('div'); const row = addAI(box);
-  showClean(f, 'bersih', box, row);
+  showClean(f, 'reporter', box, row);
 };
 
 // ---------- Membaca file ----------
@@ -817,12 +944,13 @@ const LIB = {
   xlsx: CDN + 'xlsx@0.18.5/dist/xlsx.full.min.js',
   pptx: CDN + 'pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
   docxlib: CDN + 'docx@8.5.0/build/index.js',
+  jspdf: CDN + 'jspdf@2.5.1/dist/jspdf.umd.min.js',
 };
 // Batas ukuran file (file dibaca di perangkat, bukan diunggah ke server, jadi batas sebenarnya adalah memori browser).
 const maxUpload = () => (ownerKey ? 2048 : 500) * 1048576;
 const tooBig = (f) => f.size > maxUpload() ? `${f.name}: terlalu besar. Maksimal ${ownerKey ? '2 GB' : '500 MB'} per file.` : '';
 const readErr = (e) => (e && (e.name === 'RangeError' || e.name === 'NotReadableError' || /allocation|memory/i.test(e.message || ''))) ? 'File ini terlalu besar untuk dibuka di perangkat ini. Coba file yang lebih kecil.' : e.message;
-const STRUCTURED = ['pdf', 'docx', 'xlsx', 'xls', 'xlsm', 'xlsb', 'ods', 'pptx', 'odt', 'odp', 'epub', 'zip', 'jar'];
+const STRUCTURED = ['pdf', 'docx', 'xlsx', 'xls', 'xlsm', 'xlsb', 'ods', 'pptx', 'odt', 'odp', 'epub', 'zip', 'jar', 'apk', 'xpi', 'odg', 'odf', 'vsdx', 'kmz', 'gz', 'tgz', 'tar'];
 const MAX_FILE = 30000;   // karakter per file (batas kirim ke AI)
 const clip = (s, n = MAX_FILE) => (s.length > n ? s.slice(0, n) + `\n...[dipotong, ${s.length - n} karakter lagi tidak dikirim]` : s);
 const looksText = (u8) => { const n = Math.min(u8.length, 4096); for (let i = 0; i < n; i++) if (u8[i] === 0) return false; return true; };
@@ -859,9 +987,9 @@ async function zipText(buf, depth) {
   let out = `Isi arsip (${files.length} file):\n` + files.slice(0, 200).map((f) => '- ' + f.name).join('\n') + '\n';
   let read = 0;
   for (const f of files) {
-    if (read >= 12 || out.length > 60000) { out += '\n(File lainnya tidak dibaca: batas tercapai.)\n'; break; }
+    if (read >= 30 || out.length > 60000) { out += '\n(File lainnya tidak dibaca: batas tercapai.)\n'; break; }
     const b = await f.async('arraybuffer');
-    if (b.byteLength > 5e6) { out += `\n[${f.name}: dilewati, lebih dari 5 MB]\n`; continue; }
+    if (b.byteLength > 20e6) { out += `\n[${f.name}: dilewati, lebih dari 20 MB]\n`; continue; }
     let t = null;
     try { t = await extract(f.name, b, depth + 1); } catch { /* dilewati */ }
     if (!t || !t.trim()) { out += `\n[${f.name}: dilewati, bukan teks atau tidak bisa dibaca]\n`; continue; }
@@ -871,6 +999,63 @@ async function zipText(buf, depth) {
 }
 
 // Mengembalikan teks, atau null kalau formatnya tidak dikenali (biner).
+// ---------- Membaca file jenis apa pun ----------
+// Yang bisa diurai diubah jadi teks. Sisanya (biner) dibuat laporan: jenis file dari tanda awalnya, awal file dalam hex,
+// dan teks yang terbaca di dalamnya, supaya AI tetap bisa menganalisis dan menulis kode untuk membaca file itu secara penuh.
+const MAGIC = [['ZIP / Office (docx, xlsx, pptx, apk, jar)', [0x50, 0x4b, 3, 4]], ['GZIP', [0x1f, 0x8b]], ['7-Zip', [0x37, 0x7a, 0xbc, 0xaf]], ['RAR', [0x52, 0x61, 0x72, 0x21]],
+  ['SQLite database', [0x53, 0x51, 0x4c, 0x69, 0x74, 0x65]], ['Office lama (doc, xls, ppt, msg)', [0xd0, 0xcf, 0x11, 0xe0]], ['PDF', [0x25, 0x50, 0x44, 0x46]],
+  ['PNG', [0x89, 0x50, 0x4e, 0x47]], ['JPEG', [0xff, 0xd8, 0xff]], ['GIF', [0x47, 0x49, 0x46]], ['BMP', [0x42, 0x4d]], ['PSD', [0x38, 0x42, 0x50, 0x53]],
+  ['MP3', [0x49, 0x44, 0x33]], ['OGG', [0x4f, 0x67, 0x67, 0x53]], ['FLAC', [0x66, 0x4c, 0x61, 0x43]], ['Executable Windows (exe, dll)', [0x4d, 0x5a]],
+  ['Executable Linux (ELF)', [0x7f, 0x45, 0x4c, 0x46]], ['Class Java', [0xca, 0xfe, 0xba, 0xbe]]];
+function sniff(u) {
+  const hit = MAGIC.find(([, m]) => m.every((b, i) => u[i] === b)); if (hit) return hit[0];
+  const s = String.fromCharCode(...u.subarray(0, 12));
+  if (s.slice(0, 4) === 'RIFF') return s.slice(8, 12) === 'WAVE' ? 'WAV' : s.slice(8, 12) === 'WEBP' ? 'WEBP' : 'RIFF';
+  if (s.slice(4, 8) === 'ftyp') return 'MP4 / M4A / MOV';
+  return 'tidak dikenali';
+}
+function printable(u, max = 8000) {
+  const out = []; let n = 0;
+  const push = (s) => { if (n < max) { out.push(s); n += s.length + 1; } };
+  let run = '';
+  for (let i = 0; i < Math.min(u.length, 4e6); i++) { const c = u[i]; if ((c >= 32 && c < 127) || c === 9) run += String.fromCharCode(c); else { if (run.length >= 6) push(run); run = ''; } }
+  if (run.length >= 6) push(run);
+  run = '';   // teks UTF-16 (umum di file Office lama dan Windows)
+  for (let i = 0; i + 1 < Math.min(u.length, 4e6); i += 2) { const c = u[i]; if (u[i + 1] === 0 && ((c >= 32 && c < 127) || c === 9)) run += String.fromCharCode(c); else { if (run.length >= 6) push(run); run = ''; } }
+  if (run.length >= 6) push(run);
+  return out.join('\n').slice(0, max);
+}
+async function mediaDuration(file) {
+  return new Promise((ok) => { const a = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio'), url = URL.createObjectURL(file);
+    a.preload = 'metadata'; a.onloadedmetadata = () => { ok(a.duration); URL.revokeObjectURL(url); }; a.onerror = () => { ok(null); URL.revokeObjectURL(url); }; a.src = url; setTimeout(() => ok(null), 4000); });
+}
+async function binaryReport(file, u8) {
+  const hex = Array.from(u8.subarray(0, 192)).map((b) => b.toString(16).padStart(2, '0')).join(' ');
+  const dur = file.type.startsWith('audio/') ? await mediaDuration(file) : null;
+  return `[File biner, isinya tidak bisa dibaca langsung di browser]\nNama: ${file.name}\nUkuran: ${(file.size / 1048576).toFixed(2)} MB\nJenis (dari browser): ${file.type || '-'}\nJenis (dari tanda awal file): ${sniff(u8)}`
+    + (dur ? `\nDurasi: ${Math.round(dur)} detik (isi suara tidak bisa ditranskripsi di sini)` : '')
+    + `\nAwal file (hex): ${hex}\n\nTeks yang terbaca di dalam file:\n${printable(u8) || '(tidak ada)'}\n\n`
+    + `Catatan untuk AI: jelaskan apa yang bisa disimpulkan dari laporan ini. Kalau pengguna perlu isi lengkapnya, tulis kode (misalnya Python) yang bisa dijalankan pengguna untuk membaca file ini sepenuhnya.`;
+}
+async function gunzip(buf) {   // dibatasi 50 MB hasil supaya arsip bom tidak menghabiskan memori
+  const rd = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip')).getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; if (n > 50e6) { rd.cancel(); break; } }
+  const o = new Uint8Array(n); let k = 0; for (const p of parts) { o.set(p, k); k += p.length; } return o;
+}
+function tarText(u) {
+  const td = new TextDecoder(); let off = 0, out = [], listed = 0, read = 0, txt = '';
+  while (off + 512 <= u.length && u[off] !== 0) {
+    const name = td.decode(u.subarray(off, off + 100)).replace(/\0.*$/, ''), size = parseInt(td.decode(u.subarray(off + 124, off + 136)).replace(/\0.*$/, '').trim() || '0', 8) || 0, type = String.fromCharCode(u[off + 156] || 48);
+    off += 512;
+    if (type === '0' || type === '\0') {
+      if (listed++ < 200) out.push('- ' + name);
+      const body = u.subarray(off, off + size);
+      if (read < 20 && size <= 2e5 && size && looksText(body) && txt.length < 60000) { read++; txt += `\n\n--- ${name} ---\n` + td.decode(body); }
+    }
+    off += Math.ceil(size / 512) * 512;
+  }
+  return `Isi arsip tar (${listed} file):\n${out.join('\n')}${txt}`;
+}
 async function extract(name, buf, depth = 0) {
   const ext = (name.split('.').pop() || '').toLowerCase();
   if (ext === 'pdf') return pdfText(buf);
@@ -881,7 +1066,14 @@ async function extract(name, buf, depth = 0) {
     return wb.SheetNames.map((n) => `--- Sheet: ${n} ---\n` + XLSX.utils.sheet_to_csv(wb.Sheets[n])).join('\n');
   }
   if (['pptx', 'odt', 'odp', 'epub'].includes(ext)) return officeZipText(buf, ext);
-  if (ext === 'zip' || ext === 'jar') return depth >= 2 ? null : zipText(buf, depth);
+  if (['zip', 'jar', 'apk', 'xpi', 'odg', 'odf', 'vsdx', 'kmz'].includes(ext)) return depth >= 2 ? null : zipText(buf, depth);
+  if (ext === 'tar') return tarText(new Uint8Array(buf));
+  if (ext === 'gz' || ext === 'tgz') {
+    if (depth >= 2) return null;
+    const raw = await gunzip(buf), inner = ext === 'tgz' ? 'x.tar' : name.replace(/\.gz$/i, '');
+    return `(isi hasil dekompres ${name})\n` + (await extract(inner, raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length), depth + 1) ?? '(isi biner)');
+  }
+  if (ext === 'rtf') return new TextDecoder().decode(new Uint8Array(buf)).replace(/\\par[d]?/g, '\n').replace(/\\'[0-9a-f]{2}/gi, ' ').replace(/\\[a-z]+-?\d* ?/gi, '').replace(/[{}]/g, '');
   const u8 = new Uint8Array(buf);
   return looksText(u8) ? new TextDecoder('utf-8').decode(u8) : null;
 }
@@ -943,8 +1135,9 @@ async function addFiles(files) {
       } else {
         const isStructured = STRUCTURED.includes((file.name.split('.').pop() || '').toLowerCase());
         // File teks/kode/lainnya: cukup bagian awal, karena yang dikirim ke AI dibatasi.
-        const t = await extract(file.name, await (isStructured ? file : file.slice(0, 2e6)).arrayBuffer());
-        if (t == null) throw new Error(`Format file "${file.name.split('.').pop()}" belum bisa dibaca. Simpan dulu sebagai PDF, DOCX, atau TXT.`);
+        const buf = await (isStructured ? file : file.slice(0, 2e6)).arrayBuffer();
+        let t = await extract(file.name, buf);
+        if (t == null) t = await binaryReport(file, new Uint8Array(buf));   // format apa pun tetap bisa dikirim ke AI
         if (!t.trim()) throw new Error('File ini kosong atau tidak ada teks yang bisa dibaca.');
         item.text = clip(t);
       }

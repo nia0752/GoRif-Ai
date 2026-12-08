@@ -17,9 +17,11 @@ const FILE_RULES = ' Kalau pengguna minta dibuatkan file (PowerPoint/PPT, Word/D
   + '{"type":"pptx","name":"judul","slides":[{"title":"...","subtitle":"hanya slide pertama"},{"title":"...","bullets":["maks 5 poin singkat"],"notes":"..."}]} (6-10 slide); '
   + '{"type":"docx","name":"judul","blocks":[{"h":1,"text":"..."},{"p":"..."},{"ul":["..."]},{"ol":["..."]},{"table":[["Kolom A","Kolom B"],["isi","isi"]]}]}; '
   + '{"type":"xlsx","name":"judul","sheets":[{"name":"Sheet1","rows":[["header"],["data"]]}]} (baris pertama header; rumus ditulis teks berawalan =, misal "=SUM(B2:B9)"); '
-  + '{"type":"file","name":"app.py","content":"..."} untuk satu file teks atau kode; '
+  + '{"type":"pdf","name":"judul","blocks":[sama seperti docx]}; '
+  + '{"type":"file","name":"app.py","content":"..."} untuk SEMUA jenis file berbasis teks, apa pun ekstensinya (html, css, js, ts, py, java, c, php, sql, json, xml, yaml, csv, md, txt, svg, ics, sh, bat, ini, log, dan lain-lain; file html dan svg bisa dilihat langsung di aplikasi); '
   + '{"type":"zip","name":"proyek.zip","files":[{"name":"index.html","content":"..."}]}. '
-  + 'String dalam JSON harus di-escape dengan benar (\\n untuk baris baru). Jangan taruh penjelasan di dalam blok.';
+  + 'String dalam JSON harus di-escape dengan benar (\\n untuk baris baru). Jangan taruh penjelasan di dalam blok. Di dalam teks dokumen boleh memakai **tebal** dan *miring*. Beberapa file dibuat dengan beberapa blok. '
+  + 'Lampiran berformat biner datang sebagai laporan (jenis file, awal dalam hex, teks yang terbaca): jelaskan apa yang bisa disimpulkan, dan kalau pengguna butuh isi lengkapnya, tulis kode Python yang bisa mereka jalankan untuk membacanya.';
 const PERSONAS = {
   zamrud: 'Gaya bicara: ramah, santai, jelas.',
   laut: 'Gaya bicara: tenang dan adem, mengalir seperti ombak; sesekali analogi laut, jangan berlebihan.',
