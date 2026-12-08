@@ -1,5 +1,5 @@
 [build]
-  command = "mkdir -p public/ffmpeg && cp node_modules/@ffmpeg/ffmpeg/dist/umd/ffmpeg.js node_modules/@ffmpeg/ffmpeg/dist/umd/814.ffmpeg.js node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.js node_modules/@ffmpeg/core/dist/umd/ffmpeg-core.wasm public/ffmpeg/ || echo 'ffmpeg tidak tersedia, fitur video dinonaktifkan'"
+  command = "mkdir -p public/ffmpeg && cp -r node_modules/@ffmpeg/ffmpeg/dist/umd/. public/ffmpeg/ && cp -r node_modules/@ffmpeg/core/dist/umd/. public/ffmpeg/ || echo 'ffmpeg tidak tersedia, fitur video dinonaktifkan'"
   publish = "public"
   functions = "netlify/functions"
 

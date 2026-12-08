@@ -625,7 +625,8 @@ $('pdfIn').onchange = async (e) => {
 // RNNoise (jaringan saraf, jalan di browser) + filter frekuensi rendah + kompresor + penyeimbang volume. File tidak dikirim ke server.
 const AUDIO_LEVELS = { alami: { wet: .85, pass: 1, label: 'Alami' }, bersih: { wet: 1, pass: 1, label: 'Bersih' }, maksimal: { wet: 1, pass: 2, label: 'Maksimal' } };
 const SR48 = 48000;
-const loadRnnoise = () => (loadRnnoise.p ||= import(CDN + '@shiguredo/rnnoise-wasm@2025.1.5/+esm').then((m) => m.Rnnoise.load()).catch((e) => { loadRnnoise.p = null; throw new Error('Gagal memuat mesin pembersih suara. Periksa internet lalu coba lagi.'); }));
+const withTimeout = (p, ms, msg) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error(msg)), ms))]);
+const loadRnnoise = () => (loadRnnoise.p ||= withTimeout(import(CDN + '@shiguredo/rnnoise-wasm@2025.1.5/+esm').then((m) => m.Rnnoise.load()), 60000, 'waktu habis memuat RNNoise').catch((e) => { loadRnnoise.p = null; console.error('rnnoise:', e); throw e; }));
 const rms = (a) => { let s = 0; for (let i = 0; i < a.length; i++) s += a[i] * a[i]; return Math.sqrt(s / (a.length || 1)); };
 const tick = () => new Promise((r) => setTimeout(r, 0));
 
@@ -633,8 +634,8 @@ async function denoiseChannel(rn, x, scale, onProg) {
   const st = rn.createDenoiseState(), out = Float32Array.from(x), fr = new Float32Array(480);
   for (let i = 0; i + 480 <= x.length; i += 480) {
     for (let j = 0; j < 480; j++) fr[j] = x[i + j] * scale;
-    st.processFrame(fr);
-    for (let j = 0; j < 480; j++) out[i + j] = fr[j] / scale;
+    const r = st.processFrame(fr), o = r && r.length === 480 ? r : fr;   // hasil bisa di tempat atau array baru, tergantung versi
+    for (let j = 0; j < 480; j++) out[i + j] = o[j] / scale;
     if ((i / 480) % 4000 === 0) { onProg && onProg(i / x.length); await tick(); }
   }
   st.destroy();
@@ -661,23 +662,26 @@ function encodeWav(chs, rate) {
 async function cleanAudio(file, level, onProg, st = {}) {
   const L = AUDIO_LEVELS[level] || AUDIO_LEVELS.bersih;
   onProg('Membaca audio...');
-  const actx = new (window.AudioContext || window.webkitAudioContext)({ sampleRate: SR48 });
+  const AC = window.AudioContext || window.webkitAudioContext, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  if (!AC || !OAC) throw new Error('Browser ini belum mendukung pengolah audio. Pakai Chrome, Edge, Firefox, atau Safari terbaru.');
+  let actx; try { actx = new AC({ sampleRate: SR48 }); } catch { actx = new AC(); }   // Safari lama tidak menerima sampleRate
   let src;
   try { src = await actx.decodeAudioData(await file.arrayBuffer()); }
   catch { throw new Error('Format ini belum bisa dibaca browser. Coba MP3, WAV, M4A, atau MP4.'); }
   finally { actx.close(); }
-  const rn = await loadRnnoise(), chs = [];
+  let rn = null; const chs = [];
+  try { rn = await loadRnnoise(); } catch (e) { st.note = 'Mesin AI pembersih tidak bisa dimuat (' + (e.message || e) + '), jadi hanya filter suara dasar yang dipakai.'; }
   const nch = Math.min(2, src.numberOfChannels);
   for (let c = 0; c < nch; c++) {
     const dry = src.getChannelData(c); let cur = dry;
-    const scale = await pickScale(rn, dry);
-    for (let p = 0; p < L.pass; p++) cur = await denoiseChannel(rn, cur, scale, (f) => onProg(`Membersihkan suara... ${Math.round(((c + (p + f) / L.pass) / nch) * 100)}%`));
+    const scale = rn ? await pickScale(rn, dry) : 1;
+    for (let p = 0; rn && p < L.pass; p++) cur = await denoiseChannel(rn, cur, scale, (f) => onProg(`Membersihkan suara... ${Math.round(((c + (p + f) / L.pass) / nch) * 100)}%`));
     const mix = new Float32Array(dry.length);
     for (let i = 0; i < mix.length; i++) mix[i] = cur[i] * L.wet + dry[i] * (1 - L.wet);
     chs.push(mix);
   }
   onProg('Memoles hasil...');
-  const oc = new OfflineAudioContext(nch, chs[0].length, SR48), buf = oc.createBuffer(nch, chs[0].length, SR48);
+  const oc = new OAC(nch, chs[0].length, SR48), buf = oc.createBuffer(nch, chs[0].length, SR48);
   chs.forEach((d, c) => buf.copyToChannel(d, c));
   const node = (t, f, o = {}) => { const b = oc.createBiquadFilter(); b.type = t; b.frequency.value = f; Object.entries(o).forEach(([k, v]) => (b[k].value = v)); return b; };
   const s = oc.createBufferSource(); s.buffer = buf;
@@ -703,10 +707,12 @@ function loadFF(onProg) {
   return ffP ||= (async () => {
     onProg('Memuat mesin video (sekali saja, sekitar 30 MB)...');
     await loadScript('/ffmpeg/ffmpeg.js');
-    const NS = window.FFmpegWASM || window.FFmpeg, ff = new (NS.FFmpeg || NS)();
-    await ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' });
+    const NS = window.FFmpegWASM || window.FFmpeg;
+    if (!NS) throw new Error('pustaka FFmpeg tidak ditemukan');
+    const ff = new (NS.FFmpeg || NS)();
+    await withTimeout(ff.load({ coreURL: '/ffmpeg/ffmpeg-core.js', wasmURL: '/ffmpeg/ffmpeg-core.wasm' }), 120000, 'waktu habis memuat mesin video');
     return ff;
-  })().catch(() => { ffP = null; throw new Error('Mesin video belum tersedia di situs ini. Coba lagi nanti, atau kirim audionya saja.'); });
+  })().catch((e) => { ffP = null; console.error('ffmpeg:', e); throw new Error('Mesin video tidak bisa dimuat: ' + (e.message || e)); });
 }
 const SEG = 120, PRE = .5;   // detik per potongan, dan tumpang tindih pemanasan (dibuang setelah diproses)
 // Media besar diproses per potongan 2 menit supaya memori tetap kecil berapa pun panjangnya.
@@ -763,7 +769,19 @@ async function showClean(file, level, box, row) {
   box.replaceChildren(dotsEl()); const status = document.createElement('p'); status.className = 'pr'; box.appendChild(status);
   try {
     const prog = (t) => { status.textContent = t; };
-    const res = (isVid(file) || file.size > 40 * 1048576) ? await cleanMedia(file, level, prog, !isVid(file)) : { blob: await cleanAudio(file, level, prog), ext: 'wav' };
+    const cst = {};
+    let res;
+    if (isVid(file) || file.size > 40 * 1048576) {
+      try { res = await cleanMedia(file, level, prog, !isVid(file)); }
+      catch (e1) {   // mesin video gagal: coba urai suaranya langsung dengan browser, hasilnya audio bersih (WAV)
+        console.error('cleanMedia:', e1);
+        if (file.size > 150 * 1048576) throw e1;
+        prog('Mesin video gagal, mencoba cara lain...');
+        try { res = { blob: await cleanAudio(file, level, prog, cst), ext: 'wav', note: `Penggabungan ke video gagal (${e1.message}). Yang tersedia audio bersih saja (WAV); gabungkan ke videomu di aplikasi edit.` }; }
+        catch (e2) { throw new Error(`${e1.message}. Cara cadangan juga gagal: ${e2.message}`); }
+      }
+    } else res = { blob: await cleanAudio(file, level, prog, cst), ext: 'wav' };
+    res.note = [res.note, cst.note].filter(Boolean).join(' ');
     const blob = res.blob, isV = res.ext !== 'wav';
     const name = safeName(file.name.replace(/\.[^.]+$/, '') + '-bersih', res.ext);
     const au = (src, label) => { const w = document.createElement('div'); w.className = 'pr'; const a = document.createElement(isV ? 'video' : 'audio'); a.controls = true; a.src = src; a.className = isV ? 'aud vid' : 'aud'; if (isV) a.preload = 'metadata'; w.append(label, a); return w; };
@@ -772,7 +790,7 @@ async function showClean(file, level, box, row) {
     box.replaceChildren(fileCard({ name, ext: res.ext, info: `${isV ? 'Video, suara bersih' : 'Audio bersih'}, ${(blob.size / 1048576).toFixed(1)} MB`, make: async () => blob }),
       au(orig, 'Asli'), au(URL.createObjectURL(blob), 'Hasil'), lv);
     const n = document.createElement('p'); n.className = 'pr'; n.textContent = (res.note ? res.note + ' ' : '') + (isV ? 'Gambar tidak diubah sama sekali (tanpa kompres ulang), jadi tetap bisa diedit. ' : '') + 'Kurang bersih? Pilih Maksimal. Suara terdengar kurang alami? Pilih Alami. Suara orang lain di keramaian sulit dipisahkan sepenuhnya.'; box.appendChild(n);
-  } catch (err) { box.textContent = err.message || 'Audio tidak bisa diproses.'; row.classList.add('error'); }
+  } catch (err) { console.error('showClean:', err); box.textContent = (err.message || 'Audio tidak bisa diproses.') + ' [rincian: ' + (err.name || 'Error') + ']'; row.classList.add('error'); }
   scrollDown();
 }
 $('audIn').onchange = (e) => {
