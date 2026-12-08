@@ -275,7 +275,7 @@ body::before{content:'';position:fixed;inset:0;z-index:0;pointer-events:none;bac
 
 <form class="composer" id="form">
   <div id="menu" hidden>
-    <button type="button" data-act="file">Lampirkan file<small>Gambar, video, PDF, Word, Excel, PowerPoint, ZIP, teks, kode</small></button>
+    <button type="button" data-act="file">Lampirkan file<small>Gambar, video, PDF, Word, Excel, PPT, ZIP, teks, kode (sampai 500 MB)</small></button>
     <button type="button" data-act="pdf">PDF ke Word<small>Ubah PDF jadi DOCX, struktur tetap rapi</small></button>
     <button type="button" data-act="aud">Bersihkan audio<small>Hilangkan noise motor, angin, keramaian</small></button>
     <button type="button" data-act="gen">Buat gambar<small>Tulis deskripsi, AI menggambarkannya</small></button>
@@ -609,13 +609,14 @@ async function pdfToDocx(buf) {
 }
 $('pdfIn').onchange = async (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  if (tooBig(f)) return addError(tooBig(f));
   addUser('', [], [f.name]);
   const box = document.createElement('div'); box.appendChild(dotsEl()); const row = addAI(box);
   try {
     const r = await pdfToDocx(await f.arrayBuffer());
     box.replaceChildren(fileCard({ name: safeName(f.name.replace(/\.pdf$/i, ''), 'docx'), ext: 'docx', info: `Word, ${r.pages} halaman${r.tables ? `, ${r.tables} tabel` : ''}`, make: async () => r.blob }));
     const n = document.createElement('p'); n.className = 'pr'; n.textContent = 'Judul, paragraf, daftar, tabel, dan halaman dipertahankan. Gambar dan tata letak banyak kolom belum ikut.'; box.appendChild(n);
-  } catch (err) { box.textContent = err.message || 'PDF tidak bisa diubah.'; row.classList.add('error'); }
+  } catch (err) { box.textContent = readErr(err) || 'PDF tidak bisa diubah.'; row.classList.add('error'); }
   scrollDown();
 };
 
@@ -709,7 +710,7 @@ async function showClean(file, level, box, row) {
 }
 $('audIn').onchange = (e) => {
   const f = e.target.files[0]; e.target.value = ''; if (!f) return;
-  if (f.size > 80 * 1048576) return addError('File terlalu besar (maksimal 80 MB).');
+  if (f.size > 80 * 1048576) return addError('Untuk pembersih audio, file maksimal 80 MB (audio diurai jadi data mentah yang jauh lebih besar di memori).');
   addUser('Bersihkan audio', [], [f.name]);
   const box = document.createElement('div'); const row = addAI(box);
   showClean(f, 'bersih', box, row);
@@ -732,6 +733,11 @@ const LIB = {
   pptx: CDN + 'pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
   docxlib: CDN + 'docx@8.5.0/build/index.js',
 };
+// Batas ukuran file (file dibaca di perangkat, bukan diunggah ke server, jadi batas sebenarnya adalah memori browser).
+const maxUpload = () => (ownerKey ? 2048 : 500) * 1048576;
+const tooBig = (f) => f.size > maxUpload() ? `${f.name}: terlalu besar. Maksimal ${ownerKey ? '2 GB' : '500 MB'} per file.` : '';
+const readErr = (e) => (e && (e.name === 'RangeError' || e.name === 'NotReadableError' || /allocation|memory/i.test(e.message || ''))) ? 'File ini terlalu besar untuk dibuka di perangkat ini. Coba file yang lebih kecil.' : e.message;
+const STRUCTURED = ['pdf', 'docx', 'xlsx', 'xls', 'xlsm', 'xlsb', 'ods', 'pptx', 'odt', 'odp', 'epub', 'zip', 'jar'];
 const MAX_FILE = 30000;   // karakter per file (batas kirim ke AI)
 const clip = (s, n = MAX_FILE) => (s.length > n ? s.slice(0, n) + `\n...[dipotong, ${s.length - n} karakter lagi tidak dikirim]` : s);
 const looksText = (u8) => { const n = Math.min(u8.length, 4096); for (let i = 0; i < n; i++) if (u8[i] === 0) return false; return true; };
@@ -834,6 +840,7 @@ async function readVideo(file, n) {
 
 async function addFiles(files) {
   for (const file of files) {
+    const big = tooBig(file); if (big) { addError(big); continue; }
     const kind = file.type.startsWith('image/') ? 'image' : file.type.startsWith('video/') ? 'video' : 'doc';
     if ((kind === 'image' || kind === 'video') && needVision()) {
       addError(`${currentModel() ? currentModel().name : 'Model ini'} belum bisa membaca gambar atau video. Pilih model lain di pojok atas.`);
@@ -849,7 +856,9 @@ async function addFiles(files) {
         const { frames, dur } = await readVideo(file, Math.max(2, Math.min(8, left)));
         item.images = frames; item.thumb = frames[0].url; item.dur = dur;
       } else {
-        const t = await extract(file.name, await file.arrayBuffer());
+        const isStructured = STRUCTURED.includes((file.name.split('.').pop() || '').toLowerCase());
+        // File teks/kode/lainnya: cukup bagian awal, karena yang dikirim ke AI dibatasi.
+        const t = await extract(file.name, await (isStructured ? file : file.slice(0, 2e6)).arrayBuffer());
         if (t == null) throw new Error(`Format file "${file.name.split('.').pop()}" belum bisa dibaca. Simpan dulu sebagai PDF, DOCX, atau TXT.`);
         if (!t.trim()) throw new Error('File ini kosong atau tidak ada teks yang bisa dibaca.');
         item.text = clip(t);
@@ -857,7 +866,7 @@ async function addFiles(files) {
       item.status = 'ok';
     } catch (e) {
       pending = pending.filter((p) => p !== item);
-      addError(`${file.name}: ${e.message}`);
+      addError(`${file.name}: ${readErr(e)}`);
     }
     renderTray();
   }
