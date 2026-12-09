@@ -581,7 +581,7 @@ function tableOf(D, rows) {
 // Menyusun ulang baris dari posisi teks: judul (ukuran font), paragraf, daftar, tabel, rata tengah, halaman.
 async function pdfToDocx(buf) {
   await Promise.all([loadScript(LIB.pdf), loadScript(LIB.docxlib)]);
-  pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfWorker;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker();
   const D = window.docx, pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
   const pages = [];
   for (let n = 1; n <= pdf.numPages; n++) {
@@ -930,22 +930,26 @@ $('audIn').onchange = (e) => {
 
 // ---------- Membaca file ----------
 const loaded = {};
-const loadScript = (src) => loaded[src] || (loaded[src] = new Promise((ok, no) => {
-  const s = document.createElement('script'); s.src = src; s.onload = ok;
-  s.onerror = () => { delete loaded[src]; no(new Error('Gagal memuat pembaca file. Periksa internet lalu coba lagi.')); };
-  document.head.appendChild(s);
-}));
 const CDN = 'https://cdn.jsdelivr.net/npm/';
+// Urutan sumber: situs sendiri (/lib), lalu dua CDN, supaya tetap jalan kalau salah satunya diblokir
+const winner = {};
+const loadScript = (src) => loaded[src] || (loaded[src] = (async () => {
+  const urls = src.startsWith('/') ? [src] : ['/lib/' + src.replace(/@[^/]+/, ''), CDN + src, 'https://unpkg.com/' + src];
+  for (const u of urls) {
+    try { await new Promise((ok, no) => { const s = document.createElement('script'); s.src = u; s.onload = ok; s.onerror = () => { s.remove(); no(); }; document.head.appendChild(s); }); winner[src] = u; return; } catch { /* coba sumber berikutnya */ }
+  }
+  delete loaded[src]; throw new Error('Gagal memuat alat pembuat/pembaca file dari semua sumber. Coba muat ulang halaman; kalau tetap gagal, jaringanmu mungkin memblokir situs library.');
+})());
 const LIB = {
-  zip: CDN + 'jszip@3.10.1/dist/jszip.min.js',
-  pdf: CDN + 'pdfjs-dist@3.11.174/build/pdf.min.js',
-  pdfWorker: CDN + 'pdfjs-dist@3.11.174/build/pdf.worker.min.js',
-  docx: CDN + 'mammoth@1.8.0/mammoth.browser.min.js',
-  xlsx: CDN + 'xlsx@0.18.5/dist/xlsx.full.min.js',
-  pptx: CDN + 'pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
-  docxlib: CDN + 'docx@8.5.0/build/index.js',
-  jspdf: CDN + 'jspdf@2.5.1/dist/jspdf.umd.min.js',
+  zip: 'jszip@3.10.1/dist/jszip.min.js',
+  pdf: 'pdfjs-dist@3.11.174/build/pdf.min.js',
+  docx: 'mammoth@1.8.0/mammoth.browser.min.js',
+  xlsx: 'xlsx@0.18.5/dist/xlsx.full.min.js',
+  pptx: 'pptxgenjs@3.12.0/dist/pptxgen.bundle.js',
+  docxlib: 'docx@8.5.0/build/index.js',
+  jspdf: 'jspdf@2.5.1/dist/jspdf.umd.min.js',
 };
+const pdfWorker = () => winner[LIB.pdf].replace('pdf.min.js', 'pdf.worker.min.js');
 // Batas ukuran file (file dibaca di perangkat, bukan diunggah ke server, jadi batas sebenarnya adalah memori browser).
 const maxUpload = () => (ownerKey ? 2048 : 500) * 1048576;
 const tooBig = (f) => f.size > maxUpload() ? `${f.name}: terlalu besar. Maksimal ${ownerKey ? '2 GB' : '500 MB'} per file.` : '';
@@ -959,7 +963,7 @@ const xmlText = (x) => x.replace(/<\/(a:p|text:p|text:h|w:p|p|div|h\d)>/g, '\n')
 
 async function pdfText(buf) {
   await loadScript(LIB.pdf);
-  pdfjsLib.GlobalWorkerOptions.workerSrc = LIB.pdfWorker;
+  pdfjsLib.GlobalWorkerOptions.workerSrc = pdfWorker();
   const pdf = await pdfjsLib.getDocument({ data: new Uint8Array(buf) }).promise;
   let out = '';
   for (let i = 1; i <= Math.min(pdf.numPages, 100) && out.length < 45000; i++) {

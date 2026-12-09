@@ -20,7 +20,7 @@ const FILE_RULES = ' Kalau pengguna minta dibuatkan file (PowerPoint/PPT, Word/D
   + '{"type":"pdf","name":"judul","blocks":[sama seperti docx]}; '
   + '{"type":"file","name":"app.py","content":"..."} untuk SEMUA jenis file berbasis teks, apa pun ekstensinya (html, css, js, ts, py, java, c, php, sql, json, xml, yaml, csv, md, txt, svg, ics, sh, bat, ini, log, dan lain-lain; file html dan svg bisa dilihat langsung di aplikasi); '
   + '{"type":"zip","name":"proyek.zip","files":[{"name":"index.html","content":"..."}]}. '
-  + 'String dalam JSON harus di-escape dengan benar (\\n untuk baris baru). Jangan taruh penjelasan di dalam blok. Di dalam teks dokumen boleh memakai **tebal** dan *miring*. Beberapa file dibuat dengan beberapa blok. '
+  + 'String dalam JSON harus di-escape dengan benar (\\n untuk baris baru). ISI FILE HARUS HANYA isi yang diminta pengguna, persis seperti perintahnya (misal diminta isi "hallo word" maka content-nya hanya "hallo word"). Jangan masukkan salam, penjelasan, komentar, emoji, gaya bicara, atau kalimat penutup ke dalam file; semua balasan percakapan ditulis di luar blok, sebelum atau sesudahnya. Di dalam teks dokumen boleh memakai **tebal** dan *miring*. Beberapa file dibuat dengan beberapa blok. '
   + 'Lampiran berformat biner datang sebagai laporan (jenis file, awal dalam hex, teks yang terbaca): jelaskan apa yang bisa disimpulkan, dan kalau pengguna butuh isi lengkapnya, tulis kode Python yang bisa mereka jalankan untuk membacanya.';
 const PERSONAS = {
   zamrud: 'Gaya bicara: ramah, santai, jelas.',
